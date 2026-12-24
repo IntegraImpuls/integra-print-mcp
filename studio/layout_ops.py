@@ -154,7 +154,7 @@ def layout_spec(doc: dict, spec: dict) -> str | None:
             return "Пустую строку в layout сервер не размещает."
         role = str(line.get("role") or "")
         if role and role not in {"primary", "secondary", "body"}:
-            return "Роль строки не поддерживается: " + role + "."
+            return "Роль строки не поддерживается: " + role + ". Допустимы primary, secondary и body."
         weight = 1.6 if role == "primary" or (role == "" and line.get("bold")) else 1.0
         weights.append(weight)
         cleaned.append(line)

@@ -1,6 +1,6 @@
 # Security policy
 
-Integra Print MCP 1.3.0 is a trusted-network service. It is not safe to publish on the open internet as shipped.
+Integra Print MCP 1.4.1 is a trusted-network service. It is not safe to publish on the open internet as shipped.
 
 ## Report
 
@@ -12,6 +12,8 @@ Use a private GitHub security advisory on this repository. Do not open a public 
 - Ignores `X-Forwarded-For`.
 - Allows loopback until `INTEGRA_PRINT_ALLOW` lists extra CIDRs.
 - Rejects `confirmed=true` and a confirmation phrase passed as a tool argument.
+- Limits an MCP HTTP body to 12000000 bytes. `pdfguard` still rejects PDF bytes above 8 MiB.
+- `print_physical_confirm` only returns a page URL. It does not set `owner_verified`. The human types the acceptance phrase on that page.
 - Binds a print token to the payload hash, revision, printer, media, copies and client.
 - Expires the token and refuses a second use.
 - Voids unused tokens when the layout changes or the recorded roll no longer matches.
@@ -22,6 +24,7 @@ Use a private GitHub security advisory on this repository. Do not open a public 
 - It does not prove, cryptographically, that a human pressed a button inside an MCP client. Elicitation is a client dialog. A trusted client can still send the acceptance the server expects.
 - It does not authenticate the web UI with a password in this release.
 - It does not measure the label gap. `media_set` records what the operator said.
+- The dependency audit does not pass. `pip-audit` reports Pillow advisories. Pillow 13.0.0 is the newest release on PyPI at preparation time, and CVE-2026-137940 has no published fix. CI runs that audit and fails closed.
 
 ## Supported use
 

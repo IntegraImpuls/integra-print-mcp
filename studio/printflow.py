@@ -18,6 +18,49 @@ from studio.store import now
 MSK_FMT = "%Y-%m-%d %H:%M:%S"
 
 
+def review_minutes() -> int:
+    """How long a person has to read one confirmation. Twenty minutes covers one batch page."""
+    raw = os.environ.get("PRINT_CONSENT_TTL_MINUTES", "20")
+    try:
+        value = int(str(raw).strip())
+    except ValueError:
+        value = 20
+    return max(5, min(30, value))
+
+
+def grace_minutes() -> int:
+    """How long a confirmed job may be sent. Starts at approval and is not renewed."""
+    raw = os.environ.get("PRINT_EXECUTE_GRACE_MINUTES", "10")
+    try:
+        value = int(str(raw).strip())
+    except ValueError:
+        value = 10
+    return max(1, min(30, value))
+
+
+def plus_minutes(stamp: str, minutes: int) -> str:
+    return (datetime.strptime(stamp, MSK_FMT) + timedelta(minutes=minutes)).strftime(MSK_FMT)
+
+
+def consent_block(row) -> str | None:
+    """None means the permission may still be confirmed or executed. Used permissions stay used."""
+    keys = set(row.keys())
+    if row["used_at"]:
+        return "used"
+    approved = row["approved_at"] if "approved_at" in keys else None
+    until = row["execute_until"] if "execute_until" in keys else None
+    expires = row["expires_at"]
+    stamp = now()
+    if approved:
+        gate = until or expires
+        if gate < stamp:
+            return "execute_expired"
+        return None
+    if expires < stamp:
+        return "review_expired"
+    return None
+
+
 def transport() -> str:
     value = os.environ.get("STUDIO_TRANSPORT", "file")
     return value if value in {"file", "cups"} else "file"
@@ -87,13 +130,16 @@ def issue_token(
     printer: str = "tsc-te200",
     client_id: str = "",
     require_physical: bool = True,
+    batch_id: str = "",
 ) -> str | None:
     if not job_ids or (require_physical and not physical_enabled()):
         return None
     import secrets
     token = secrets.token_urlsafe(24)
     stamp = now()
-    expires = (datetime.strptime(stamp, MSK_FMT) + timedelta(minutes=10)).strftime(MSK_FMT)
+    expires = plus_minutes(stamp, review_minutes())
+    if expires <= stamp:
+        return None
     lane = channel if channel in {"web", "mcp"} else "web"
     device = printer if printer in {"tsc-te200", "canon-mp495"} else "tsc-te200"
     # A chat job gets its own code. The shared phrase no longer approves it.
@@ -101,9 +147,9 @@ def issue_token(
     actor = (client_id or "")[:40] if lane == "mcp" else ""
     conn.execute(
         """INSERT INTO print_tokens
-           (token, job_ids, payload_hash, created_at, expires_at, channel, draft_id, revision, copies, printer, confirm_code, client_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (token, ",".join(job_ids), payload_hash, stamp, expires, lane, draft_id[:40], int(revision or 0), int(copies or 1), device, code, actor),
+           (token, job_ids, payload_hash, created_at, expires_at, channel, draft_id, revision, copies, printer, confirm_code, client_id, batch_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (token, ",".join(job_ids), payload_hash, stamp, expires, lane, draft_id[:40], int(revision or 0), int(copies or 1), device, code, actor, (batch_id or "")[:40]),
     )
     conn.commit()
     return token
@@ -115,12 +161,15 @@ def claim_token(conn, token: str, phrase: str) -> tuple[list[str], str] | str:
     row = conn.execute("SELECT * FROM print_tokens WHERE token=?", (token or "",)).fetchone()
     if not row:
         return "Разрешение на печать не найдено."
-    if row["used_at"]:
+    block = consent_block(row)
+    if block == "used":
         return "Это разрешение уже использовано. Повторная отправка заблокирована."
     if (row["channel"] or "web") == "mcp" and not row["approved_at"]:
         return "Это задание MCP. Его подтверждает только страница по VPN, не аргумент инструмента."
-    if row["expires_at"] < now():
+    if block == "review_expired":
         return "Срок разрешения истёк. Подготовьте задание ещё раз."
+    if block == "execute_expired":
+        return "Срок между подтверждением и печатью истёк. Нужно новое подтверждение."
     cur = conn.execute("UPDATE print_tokens SET used_at=? WHERE token=? AND used_at IS NULL", (now(), token))
     if cur.rowcount != 1:
         return "Это разрешение уже использовано."
@@ -153,14 +202,40 @@ def approve_token(conn, token: str, phrase: str) -> str | None:
         return "Это разрешение уже использовано."
     if row["expires_at"] < now():
         return "Срок разрешения истёк. Подготовьте задание ещё раз."
+    return stamp_approval(conn, token)
+
+
+def stamp_approval(conn, token: str) -> str | None:
+    """Record human approval and open the execute window. This does not submit a job."""
+    row = conn.execute("SELECT * FROM print_tokens WHERE token=?", (token or "",)).fetchone()
+    if not row:
+        return "Разрешение на печать не найдено."
+    block = consent_block(row)
+    if block == "used":
+        return "Это разрешение уже использовано."
+    if block in {"review_expired", "execute_expired"}:
+        return "Срок разрешения истёк. Подготовьте задание ещё раз."
     if row["approved_at"]:
         return None
+    stamp = now()
+    until = plus_minutes(stamp, grace_minutes())
     cur = conn.execute(
-        "UPDATE print_tokens SET approved_at=? WHERE token=? AND approved_at IS NULL AND used_at IS NULL",
-        (now(), token),
+        "UPDATE print_tokens SET approved_at=?, execute_until=? WHERE token=? AND approved_at IS NULL AND used_at IS NULL",
+        (stamp, until, token),
     )
     if cur.rowcount != 1:
         return "Подтверждение не записано."
+    for job_id in [item for item in str(row["job_ids"] or "").split(",") if item]:
+        conn.execute(
+            "UPDATE jobs SET status=? WHERE id=? AND status='AWAITING_CONFIRMATION'",
+            ("CONFIRMED", job_id),
+        )
+    batch_id = row["batch_id"] if "batch_id" in row.keys() else ""
+    if batch_id:
+        conn.execute(
+            "UPDATE print_batches SET status=? WHERE batch_id=? AND status='AWAITING_CONFIRMATION'",
+            ("CONFIRMED", batch_id),
+        )
     conn.commit()
     return None
 
@@ -168,10 +243,22 @@ def approve_token(conn, token: str, phrase: str) -> str | None:
 def void_draft_tokens(conn, draft_id: str) -> int:
     if not draft_id:
         return 0
+    rows = conn.execute(
+        "SELECT job_ids FROM print_tokens WHERE draft_id=? AND used_at IS NULL",
+        (draft_id,),
+    ).fetchall()
     cur = conn.execute(
-        "UPDATE print_tokens SET approved_at=NULL, expires_at=? WHERE draft_id=? AND used_at IS NULL",
+        "UPDATE print_tokens SET approved_at=NULL, execute_until=NULL, expires_at=? WHERE draft_id=? AND used_at IS NULL",
         ("2000-01-01 00:00:00", draft_id),
     )
+    for row in rows:
+        for job_id in [item for item in str(row["job_ids"] or "").split(",") if item]:
+            conn.execute(
+                "UPDATE jobs SET status=? WHERE id=? AND status IN ('AWAITING_CONFIRMATION', 'CONFIRMED', 'QUEUED')",
+                ("EXPIRED", job_id),
+            )
+    from studio.enhance import void_batches_for_draft
+    void_batches_for_draft(conn, draft_id)
     conn.commit()
     return cur.rowcount
 

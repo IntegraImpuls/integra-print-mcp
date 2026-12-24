@@ -34,6 +34,7 @@ from studio.printflow import (
     physical_enabled,
     printer_status,
     readiness,
+    review_minutes,
     submit_raw,
     transport,
 )
@@ -704,16 +705,44 @@ def create_app(data_dir: Path | None = None) -> Flask:
             revision = 0
             digest = doc_row["payload_hash"]
             expires = doc_row["expires_at"]
+        cards = []
+        batch_name = ""
+        batch_total = int(copies)
+        if row:
+            from studio.enhance import confirmation_cards
+            with db() as conn:
+                cards = confirmation_cards(conn, row)
+            if cards:
+                batch_name = cards[0].get("batch_name") or ""
+                batch_total = int(cards[0].get("total") or copies)
+        if not cards:
+            cards = [{"job_id": job_id, "copies": int(copies), "caption": "Этикетка"}]
         thumb = f"/api/jobs/{job_id}/thumb" if job_id.isalnum() else ""
         code = ""
         if current is not None and "confirm_code" in current.keys():
             code = current["confirm_code"] or ""
         confirmed = done and not message
+        execute_until = ""
+        if current is not None and "execute_until" in current.keys() and current["execute_until"]:
+            execute_until = str(current["execute_until"])
         facts = (
             f"<p class=\"meta\">Принтер: {html.escape(str(printer_name))}. "
-            f"Экземпляров: {int(copies)}. Версия макета: {int(revision)}.</p>"
+            f"Экземпляров: {int(batch_total)}. Версия макета: {int(revision)}. "
+            f"Срок разрешения: {html.escape(str(expires))} МСК.</p>"
         )
-        parts = ["<h1>Подтверждение одного задания</h1>"]
+        if execute_until:
+            facts += f"<p class=\"meta\">Исполнить до: {html.escape(execute_until)} МСК. Этот срок сам не продлевается.</p>"
+        title = "Подтверждение партии" if len(cards) > 1 else "Подтверждение одного задания"
+        if batch_name:
+            title += " — " + batch_name
+        parts = [f"<h1>{html.escape(title)}</h1>"]
+        if len(cards) > 1:
+            parts.append("<ul class=\"meta\">")
+            for card in cards:
+                parts.append(
+                    f"<li>{html.escape(str(card['caption']))}: {int(card['copies'])} экз.</li>"
+                )
+            parts.append(f"</ul><p class=\"meta\">Общий тираж: {int(batch_total)}.</p>")
         if confirmed:
             parts.append(
                 "<div class=\"success-banner\" id=\"success-banner\">"
@@ -774,7 +803,20 @@ def create_app(data_dir: Path | None = None) -> Flask:
             )
         preview = ""
         dialog = ""
-        if thumb:
+        frames = []
+        for card in cards:
+            card_id = str(card.get("job_id") or "")
+            if not card_id.isalnum():
+                continue
+            safe_thumb = html.escape(f"/api/jobs/{card_id}/thumb", quote=True)
+            frames.append(
+                "<aside class=\"preview-card\">"
+                f"<p class=\"code-caption\">{html.escape(str(card.get('caption') or 'Этикетка'))} · {int(card.get('copies') or 1)} экз.</p>"
+                f"<img class=\"preview-frame\" alt=\"Подготовленный макет\" src=\"{safe_thumb}\"></aside>"
+            )
+        if frames:
+            preview = "".join(frames)
+        elif thumb:
             safe_thumb = html.escape(thumb, quote=True)
             preview = (
                 "<aside class=\"preview-card\">"
@@ -799,8 +841,92 @@ def create_app(data_dir: Path | None = None) -> Flask:
                 httponly=True,
                 samesite="Strict",
                 path="/print/confirm/" + token,
-                max_age=600,
+                max_age=review_minutes() * 60,
             )
+        return response
+
+    @app.route("/print/accept/<token>", methods=["GET", "POST"])
+    def print_accept(token):
+        require()
+        if not token or len(token) > 80 or any(ch not in "abcdef0123456789" for ch in token):
+            abort(404)
+        with db() as conn:
+            row = conn.execute("SELECT * FROM physical_accepts WHERE token=?", (token,)).fetchone()
+        if not row:
+            abort(404)
+        message = ""
+        if request.method == "POST":
+            if request.headers.get("X-Studio-Mcp"):
+                message = "Заголовок MCP не подтверждает выход бумаги."
+            else:
+                expected_cookie = confirm_cookie("accept:" + token)
+                given = request.cookies.get("vps_accept", "")
+                if not expected_cookie or not given or not hmac.compare_digest(given, expected_cookie):
+                    message = "Откройте эту страницу в браузере и введите фразу с экрана."
+                else:
+                    from studio.enhance import apply_physical_accept
+                    message = apply_physical_accept(
+                        data,
+                        token,
+                        (request.form.get("phrase") or "").strip(),
+                        request.form.get("received") or "",
+                        request.form.get("defect") or "",
+                        "lan:" + (request.remote_addr or ""),
+                    ) or ""
+            with db() as conn:
+                row = conn.execute("SELECT * FROM physical_accepts WHERE token=?", (token,)).fetchone()
+        done = bool(row["used_at"])
+        expected = int(row["expected_copies"] or 0)
+        received = row["received"]
+        parts = ["<h1>Физическая приёмка</h1>"]
+        parts.append(
+            f"<p class=\"meta\">Ожидалось экземпляров: {expected}. "
+            "Страница не отправляет задание на принтер.</p>"
+        )
+        if done and not message:
+            got = int(received or 0)
+            partial = " Частичная приёмка." if got < expected else ""
+            defect = html.escape(row["defect"] or "")
+            parts.append(
+                "<div class=\"success-banner\" id=\"success-banner\">"
+                f"<p class=\"success-line\">Выход бумаги записан: {got} из {expected}.{partial}</p>"
+                "</div>"
+            )
+            if defect:
+                parts.append(f"<p class=\"meta\">Дефект: {defect}</p>")
+            parts.append("<p class=\"muted\">Повторная печать не запускается.</p>")
+        else:
+            parts.append(
+                "<p class=\"hint\">Введите фразу «ПРИНЯТО» и число реально вышедших экземпляров. "
+                "Страница фразу не подставляет.</p>"
+            )
+            parts.append(
+                "<form method=\"post\" class=\"confirm-form\" id=\"accept-form\">"
+                "<label for=\"phrase\">Фраза приёмки"
+                "<input id=\"phrase\" name=\"phrase\" autocomplete=\"off\" autocapitalize=\"off\" "
+                "autocorrect=\"off\" spellcheck=\"false\" enterkeyhint=\"next\"></label>"
+                "<label for=\"received\">Получено экземпляров"
+                "<input id=\"received\" name=\"received\" inputmode=\"numeric\" autocomplete=\"off\"></label>"
+                "<label for=\"defect\">Дефект, если он есть"
+                "<input id=\"defect\" name=\"defect\" maxlength=\"180\" autocomplete=\"off\"></label>"
+                "<button type=\"submit\" class=\"primary\">Записать приёмку</button>"
+                "</form>"
+            )
+            if message:
+                parts.append(f"<p class=\"err\" id=\"confirm-state\">{html.escape(message)}</p>")
+            else:
+                parts.append("<p class=\"quiet\" id=\"confirm-state\">Выход бумаги ещё не записан.</p>")
+        shell = (ROOT / "studio" / "confirm_page.html").read_text(encoding="utf-8")
+        page = shell.replace("@@BODY@@", "".join(parts)).replace("@@PREVIEW@@", "").replace("@@DIALOG@@", "")
+        response = app.response_class(page, mimetype="text/html")
+        response.set_cookie(
+            "vps_accept",
+            confirm_cookie("accept:" + token),
+            httponly=True,
+            samesite="Strict",
+            path="/print/accept/" + token,
+            max_age=review_minutes() * 60,
+        )
         return response
 
     @app.post("/api/print")

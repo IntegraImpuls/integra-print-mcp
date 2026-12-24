@@ -37,9 +37,10 @@ flowchart TD
 
 ## Document
 
-1. `document_search` reads `PRINT_MCP_CATALOG`. Entries need `"synthetic": true` unless the operator sets `PRINT_MCP_ALLOW_REAL=1`.
-2. `document_prepare` builds a CUPS job for the selected printer and page count.
-3. The same token rules apply. An A4 job does not use the thermal roll record.
+1. `document_search` reads `PRINT_MCP_CATALOG`. Entries need `"synthetic": true` unless the operator sets `PRINT_MCP_ALLOW_REAL=1`. Caller imports use the same flag and `source=client_bytes`.
+2. `document_import` accepts PDF bytes from the client. `pdfguard` rejects active content and files over 8 MiB. The MCP body limit is 12000000 bytes.
+3. `document_prepare` builds a job for the selected pages. File transport does not call a printer.
+4. The same token rules apply. An A4 job does not use the thermal roll record.
 
 ## Confirmation
 

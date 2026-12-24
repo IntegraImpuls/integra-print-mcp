@@ -1,4 +1,4 @@
-"""Release surface: 26 tools, loopback default, file transport, no self-approval."""
+"""Release surface: 39 tools, loopback default, file transport, no self-approval."""
 import os
 import sys
 import tempfile
@@ -15,8 +15,9 @@ from studio.web import ip_allowed
 def main():
     os.environ.pop("INTEGRA_PRINT_ALLOW", None)
     names = [item["name"] for item in tool_schema()]
-    assert len(names) == 26, names
-    assert len(SCOPES) == 26
+    assert len(names) == 39, names
+    assert len(SCOPES) == 39
+    assert "document_import" in names and "print_physical_confirm" in names
     assert set(names) == set(SCOPES)
     assert SCOPES["media_set"] == "labels.prepare"
     assert SCOPES["print_execute"] == "print.execute"

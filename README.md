@@ -27,7 +27,7 @@ An assistant can lay out a thermal label, preview the server raster, and prepare
 - Place text, QR, barcodes and logos. The server fits text and checks that codes read back.
 - Generate TSPL for a TSC TE200, including a BITMAP of the server raster.
 - Print an A4 page through a CUPS queue. Black-and-white output was verified on one Canon PIXMA MP495. Color is not a verified feature.
-- Talk to the same operations through 26 MCP tools.
+- Talk to the same operations through 39 MCP tools.
 - Record which roll is installed. Choosing a layout size does not change that record. The record is not a sensor reading.
 - Keep a file-transport mode that writes jobs to disk and never calls a printer.
 
@@ -51,12 +51,13 @@ The MCP process checks the client, the peer address and the scope. Label decisio
 
 ## Printers and media
 
-| Class | What was verified | What to expect |
-|---|---|---|
-| Verified hardware | TSC TE200, direct thermal, 203 dpi. Canon PIXMA MP495, A4, black-and-white, one page. | Other devices are not verified by this release. |
-| Tested software | Python 3.10 and 3.12, the file transport, CUPS queues on Debian. | The automated tests do not call a physical printer. |
-| Experimental | Another TSPL printer that accepts the same BITMAP job. Another CUPS queue for a PDF or raster page. | Test on your own hardware before production use. |
-| Not tested | Other TSC or Canon models, Windows as the print server, AirPrint as a required path, color on the MP495. | Do not treat those as supported. |
+| Item | Status |
+|---|---|
+| File backend in this tree | VERIFIED |
+| Example profiles `tsc-te200` and `canon-mp495` | EXPERIMENTAL. They are examples, not a certified device list. |
+| CUPS, USB, network printers, TSPL | EXPERIMENTAL |
+| Linux GitHub CI | EXPERIMENTAL until a public workflow run exists |
+| Google Drive, ChatGPT, voice, other clouds | UNSUPPORTED. Not tested in this public tree. |
 
 SPEED, DENSITY and SHIFT shipped for the two label sizes are example profiles from one calibrated TE200. They are not factory defaults. Calibrate your own roll. A recorded roll, a layout size, a gap-sensor measurement and a calibration are four different things. `media_set` changes only the recorded roll. It does not feed paper and it does not print.
 
@@ -111,15 +112,29 @@ Tokens, keys and production databases do not belong in git. See [SECURITY.md](SE
 ## Limits
 
 - Two label sizes are implemented: 100×50 mm and 75×120 mm.
-- Document search reads a JSON catalog you provide. Unless `PRINT_MCP_ALLOW_REAL=1`, only entries marked `"synthetic": true` are visible.
-- User PDF upload, external ERP connectors and multi-site fleets are not in 1.3.0. See [ROADMAP.md](ROADMAP.md).
+- Document search reads a JSON catalog you provide. Unless `PRINT_MCP_ALLOW_REAL=1`, only entries marked `"synthetic": true` are visible. A caller import keeps `synthetic` true for that reason and adds `source` `client_bytes`. The flag is not renamed.
+- PDF import accepts client bytes only. The MCP body limit is 12000000 bytes. `pdfguard` rejects a PDF larger than 8 MiB. The server does not fetch a URL.
+- External ERP connectors and multi-site fleets are not in 1.4.1. See [ROADMAP.md](ROADMAP.md).
 - PNG preview inside a chat client depends on that client. The exact server raster is on the confirmation page.
 - There is no claim of a partnership with OpenAI, TSC, Canon or any other vendor.
 
 ## Documentation
 
 - [Installation](docs/en/installation.md)
+- [Install guide](docs/en/install.md)
+- [Upgrade from 1.3.0](docs/en/upgrade-from-1.3.0.md)
+- [MCP connect](docs/en/mcp-connect.md)
+- [Printers](docs/en/printers.md)
+- [Safe deploy](docs/en/safe-deploy.md)
+- [Batch](docs/en/batch.md)
+- [PDF import](docs/en/pdf-import.md)
+- [Physical acceptance](docs/en/physical-acceptance.md)
+- [Troubleshooting](docs/en/troubleshooting.md)
+- [Threat model](docs/en/threat-model.md)
+- [Data policy](docs/en/data-policy.md)
+- [Compatibility matrix](docs/en/compatibility.md)
 - [MCP tools](docs/en/mcp-tools.md)
+- [Machine-readable tools](docs/mcp-tools.json)
 - [Architecture](docs/architecture/overview.md)
 - [Security model](docs/security/model.md)
 - [Troubleshooting](docs/en/diagnostics.md)

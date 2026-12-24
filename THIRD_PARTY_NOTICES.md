@@ -21,7 +21,9 @@ Installed from PyPI, not vendored:
 | openpyxl 3.1.5 | Spreadsheet import | MIT |
 | zxing-cpp 3.2.2 | Code generation and read-back | Apache-2.0 |
 
-These version numbers were read from installed package METADATA while preparing 1.3.0. `requirements.txt` states minimums, not pins. Confirm the license of the version you install. `pip show` prints the declared license.
+These version numbers were read from installed package METADATA while preparing 1.3.0 and checked again for 1.4.1 on the Python 3.10 proof environment. `requirements.txt` states minimums, not pins. Python 3.12 resolves Pillow 13.0.0 from `pillow>=10`. Confirm the license of the version you install. `pip show` prints the declared license. `pip-audit` does not pass on either resolved Pillow: 12.3.0 has advisories fixed in 13.0.0, and 13.0.0 still matches CVE-2026-137940 with no published fix.
+
+PDF parsing in 1.4.1 is the in-tree `studio/pdfguard.py` module. It is not a new PDF library. Poppler's `pdftoppm`, when the operator installs it, renders previews. Poppler is not vendored. Fonts stay the OFL and other files already in `static/fonts`.
 
 ## Fonts in static/fonts
 

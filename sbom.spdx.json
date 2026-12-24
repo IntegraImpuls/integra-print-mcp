@@ -2,8 +2,8 @@
   "spdxVersion": "SPDX-2.3",
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
-  "name": "integra-print-mcp-1.3.0",
-  "documentNamespace": "https://example.com/integra-print-mcp/1.3.0",
+  "name": "integra-print-mcp-1.4.1",
+  "documentNamespace": "https://example.com/integra-print-mcp/1.4.1",
   "creationInfo": {
     "created": "2026-12-24T12:00:00Z",
     "creators": [
@@ -14,7 +14,7 @@
     {
       "SPDXID": "SPDXRef-Package-integra-print-mcp",
       "name": "integra-print-mcp",
-      "versionInfo": "1.3.0",
+      "versionInfo": "1.4.1",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "Apache-2.0",

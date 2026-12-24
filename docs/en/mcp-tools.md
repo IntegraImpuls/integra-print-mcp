@@ -2,7 +2,11 @@
 
 Generated from `tool_schema()` so the fields match the server.
 
-Count: 26.
+Count: 39.
+
+The machine-readable catalog is [docs/mcp-tools.json](../mcp-tools.json). It is built from `tool_schema()` plus [docs/mcp-tool-notes.json](../mcp-tool-notes.json). Regenerate it with `python scripts/build_mcp_catalog.py`.
+
+The 13 tools added in 1.4.1 have English descriptions in the server: `document_import`, `document_create`, `document_delete`, `document_import_status`, `print_batch_create`, `print_batch_preview`, `print_batch_prepare`, `print_batch_execute`, `print_batch_status`, `print_batch_cancel`, `print_batch_list`, `print_consent_refresh`, `print_physical_confirm`.
 
 ## `printers_list`
 

@@ -66,6 +66,46 @@ def tool_schema() -> list[dict]:
     idem = {"type": "string", "maxLength": 80, "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."}
     media = {"type": "string", "enum": ["100x50", "75x120", "100×50", "75×120"], "description": "Размер этикетки в миллиметрах."}
     common = {"idempotency_key": idem}
+    line_fields = {
+        "text": {"type": "string", "maxLength": 500, "description": "Текст строки."},
+        "size_pt": {"type": "number", "description": "Размер шрифта в пунктах."},
+        "bold": {"type": "boolean"},
+        "italic": {"type": "boolean"},
+        "x_mm": {"type": "number"},
+        "y_mm": {"type": "number"},
+        "w_mm": {"type": "number"},
+        "h_mm": {"type": "number"},
+        "align": {"type": "string", "enum": ["left", "center", "right"]},
+        "valign": {"type": "string", "enum": ["top", "middle", "bottom"]},
+        "font": {"type": "string", "description": "Имя шрифта сервера, например PT Sans."},
+        "autofit": {"type": "boolean"},
+        "min_pt": {"type": "number"},
+        "line_height": {"type": "number"},
+        "padding_mm": {"type": "number"},
+        "letter_spacing_mm": {"type": "number"},
+        "color": {"type": "string", "enum": ["black", "white"]},
+    }
+    role = {
+        "type": "string",
+        "enum": ["primary", "secondary", "body"],
+        "description": "Роль строки: primary, secondary или body. Значение title не принимается.",
+    }
+    layout_line = {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {**line_fields, "role": role},
+    }
+    raw_line = {"type": "object", "additionalProperties": False, "properties": line_fields}
+    batch_item = {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["draft_id", "copies"],
+        "properties": {
+            "draft_id": {"type": "string", "description": "Черновик из label_create."},
+            "revision": {"type": "integer", "minimum": 1},
+            "copies": {"type": "integer", "minimum": 1, "maximum": 50},
+        },
+    }
     return [
         _tool("printers_list", "Настроенные принтеры: TSC TE200 и Canon PIXMA MP495. Список не означает, что устройство готово печатать.", obj(common, []), True),
         _tool("printer_status", "Честный статус одного принтера. Передача в очередь не означает, что лист или этикетка вышли.", obj({"printer": printer, **common}, ["printer"]), True),
@@ -93,8 +133,18 @@ def tool_schema() -> list[dict]:
             obj({
                 "media": media,
                 "name": {"type": "string"},
-                "lines": {"type": "array", "maxItems": 12, "items": {"type": "object"}},
-                "layout": {"type": "object", "description": "placement=center, margin_mm, gap_mm, lines[{text,bold,role}]"},
+                "lines": {"type": "array", "maxItems": 12, "items": raw_line, "description": "Строки с координатами. Поле role здесь не используется."},
+                "layout": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "description": "placement=center. Роль каждой строки: primary, secondary или body.",
+                    "properties": {
+                        "placement": {"type": "string", "enum": ["center"]},
+                        "margin_mm": {"type": "number", "minimum": 0, "maximum": 20},
+                        "gap_mm": {"type": "number", "minimum": 0, "maximum": 20},
+                        "lines": {"type": "array", "maxItems": 8, "items": layout_line},
+                    },
+                },
                 **common,
             }, ["media"]),
             False,
@@ -131,7 +181,36 @@ def tool_schema() -> list[dict]:
             obj({
                 "draft_id": draft,
                 "revision": revision,
-                "operations": {"type": "array", "maxItems": 20, "items": {"type": "object"}},
+                "operations": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "description": "Операции add_text, add_qr, add_barcode, add_logo, move, style, center, align, distribute, autofit, resize, duplicate.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["op"],
+                        "properties": {
+                            "op": {"type": "string", "enum": ["add_text", "add_qr", "add_barcode", "add_logo", "move", "style", "center", "align", "distribute", "autofit", "resize", "duplicate"]},
+                            **line_fields,
+                            "value": {"type": "string"},
+                            "corner": {"type": "string"},
+                            "ecc": {"type": "string"},
+                            "symbology": {"type": "string"},
+                            "human": {"type": "boolean"},
+                            "name": {"type": "string"},
+                            "object_id": {"type": "string"},
+                            "object_ids": {"type": "array", "items": {"type": "string"}},
+                            "type": {"type": "string"},
+                            "dx_mm": {"type": "number"},
+                            "dy_mm": {"type": "number"},
+                            "axis": {"type": "string"},
+                            "edge": {"type": "string"},
+                            "gap_mm": {"type": "number"},
+                            "fill": {"type": "boolean"},
+                            "copies": {"type": "integer", "minimum": 1, "maximum": 20},
+                        },
+                    },
+                },
                 "reject_overlap": {"type": "boolean", "description": "Вернуть ошибку, если после правки блоки пересекаются."},
                 **common,
             }, ["draft_id", "revision", "operations"]),
@@ -139,7 +218,7 @@ def tool_schema() -> list[dict]:
         ),
         _tool("label_preview", "Показать PNG именно того макета, который можно подготовить к печати.", obj({"draft_id": draft, "revision": revision, **common}, ["draft_id", "revision"]), True),
         _tool("label_validate", "Разделить правильность макета и готовность к физической печати. Пустой макет печатать нельзя.", obj({"draft_id": draft, "revision": revision, **common}, ["draft_id", "revision"]), True),
-        _tool("label_batch_prepare", "Подготовить несколько строк партии в файл задания. На принтер партия сама не уходит.", obj({"draft_id": draft, "revision": revision, "rows": {"type": "array", "maxItems": 50}, **common}, ["draft_id", "rows"]), False),
+        _tool("label_batch_prepare", "Подготовить несколько строк партии в файл задания. На принтер партия сама не уходит.", obj({"draft_id": draft, "revision": revision, "rows": {"type": "array", "maxItems": 50, "items": {"type": "object", "additionalProperties": False, "properties": {"copies": {"type": "integer", "minimum": 1, "maximum": 50}, "data": {"type": "object", "description": "Значения полей этого шаблона."}}}}, **common}, ["draft_id", "rows"]), False),
         _tool("document_search", "Поиск только по разрешённому каталогу. Если документов несколько, нужно выбрать id. Весь архив не открыт.", obj({"query": text, "kind": text, "number": text, "date": text, "counterparty": text, **common}, []), True),
         _tool("document_get_metadata", "Метаданные одного разрешённого документа.", obj({"document_id": {"type": "string"}, **common}, ["document_id"]), True),
         _tool("document_preview", "PNG одной страницы из каталога. Произвольный путь и произвольный URL не принимаются.", obj({"document_id": {"type": "string"}, "page": {"type": "integer", "minimum": 1}, **common}, ["document_id"]), True),
@@ -149,6 +228,72 @@ def tool_schema() -> list[dict]:
         _tool("print_status", "Статус задания. HTTP-успех и статус очереди не подтверждают выход бумаги.", obj({"job_id": {"type": "string"}, **common}, ["job_id"]), True),
         _tool("print_cancel", "Отменить ещё не отправленное задание. Если данные уже могли уйти на устройство, повтор не создаётся.", obj({"job_id": {"type": "string"}, **common}, ["job_id"]), False, True),
         _tool("print_history", "Последние задания студии без содержимого документов.", obj(common, []), True),
+        _tool(
+            "document_import",
+            "Import a PDF the client already holds, as pdf_base64. The server inspects PDF objects, not raw substrings. A normal font and a link are allowed. JavaScript, program launch and embedded files are rejected. sha256 is the original file. print_sha256 is the bytes that would be printed. The server does not open a URL. Color is not used. The catalog row stays synthetic=true so the caller's import remains visible, and source is client_bytes.",
+            obj({"pdf_base64": {"type": "string"}, "title": text, "mime": {"type": "string", "enum": ["application/pdf"]}, **common}, ["pdf_base64"]),
+            False,
+        ),
+        _tool(
+            "document_create",
+            "Build one black-and-white A4 page from the supplied text, including Cyrillic. The page is not sent to a printer.",
+            obj({"text": {"type": "string", "maxLength": 8000}, "title": text, **common}, ["text"]),
+            False,
+        ),
+        _tool("document_delete", "Delete the caller's temporary import when it has not been handed to a printer.", obj({"document_id": {"type": "string"}, **common}, ["document_id"]), False, True),
+        _tool("document_import_status", "Status of an import. The operation is synchronous. There is no separate upload queue.", obj({"document_id": {"type": "string"}, **common}, ["document_id"]), True),
+        _tool(
+            "print_batch_create",
+            "Assemble one label batch for one printer and one size. Nothing is sent to a printer.",
+            obj({
+                "name": text,
+                "printer": {"type": "string", "enum": ["tsc-te200"]},
+                "media": media,
+                "items": {"type": "array", "maxItems": 12, "items": batch_item},
+                **common,
+            }, ["media", "items"]),
+            False,
+        ),
+        _tool("print_batch_preview", "Preview each layout in the batch and the total number of copies. This does not print.", obj({"batch_id": {"type": "string"}, **common}, ["batch_id"]), True),
+        _tool(
+            "print_batch_prepare",
+            "Prepare the whole batch and issue one permission. One human confirmation covers every layout. Repeating the same idempotency key does not create a second batch.",
+            obj({
+                "batch_id": {"type": "string"},
+                "name": text,
+                "printer": {"type": "string", "enum": ["tsc-te200"]},
+                "media": media,
+                "items": {"type": "array", "maxItems": 12, "items": batch_item},
+                **common,
+            }, []),
+            False,
+        ),
+        _tool(
+            "print_batch_execute",
+            "Execute a batch a person has already confirmed. Copies already handed off are not printed again. Unknown delivery needs an operator decision.",
+            obj({"print_token": {"type": "string"}, "batch_id": {"type": "string"}, **common}, []),
+            False,
+            True,
+        ),
+        _tool("print_batch_status", "Overall batch status and the status of each job. A queue update does not prove that paper came out.", obj({"batch_id": {"type": "string"}, **common}, ["batch_id"]), True),
+        _tool("print_batch_cancel", "Cancel batch jobs that have not been handed off. Copies already sent are not repeated.", obj({"batch_id": {"type": "string"}, **common}, ["batch_id"]), False, True),
+        _tool("print_batch_list", "Recent batches for this client, without layout contents.", obj(common, []), True),
+        _tool(
+            "print_consent_refresh",
+            "Void an expired permission and issue a new one for the same jobs. The old token stops working. The server does not extend a permission without a new confirmation.",
+            obj({"print_token": {"type": "string"}, "batch_id": {"type": "string"}, **common}, []),
+            False,
+        ),
+        _tool(
+            "print_physical_confirm",
+            "Return the URL of a page where a person confirms that paper came out. The person types the acceptance phrase and a copy count on that page. This tool does not set owner_verified, and it does not accept a phrase, a count, or confirmed. Calling it again does not print. A queued or file status is handoff, not acceptance.",
+            obj({
+                "job_id": {"type": "string", "description": "One label or document job. Do not send this together with batch_id."},
+                "batch_id": {"type": "string", "description": "The whole batch. Do not send this together with job_id."},
+                **common,
+            }, []),
+            False,
+        ),
     ]
 
 
@@ -160,7 +305,7 @@ def _tool(name, description, schema, read_only, destructive=False):
         "annotations": {
             "readOnlyHint": read_only,
             "destructiveHint": destructive,
-            "idempotentHint": name in {"print_execute", "print_cancel", "printers_list", "media_set"},
+            "idempotentHint": name in {"print_execute", "print_cancel", "printers_list", "media_set", "print_physical_confirm", "print_batch_execute"},
             "openWorldHint": False,
         },
     }
@@ -235,7 +380,7 @@ class Handler(BaseHTTPRequestHandler):
         if not client:
             return
         length = int(self.headers.get("Content-Length") or 0)
-        if length <= 0 or length > 2_000_000:
+        if length <= 0 or length > 12_000_000:
             self._send(400, {"error": "Размер запроса не принят."})
             return
         try:
@@ -281,8 +426,8 @@ class Handler(BaseHTTPRequestHandler):
             return _result(msg_id, {
                 "protocolVersion": chosen,
                 "capabilities": {"tools": {"listChanged": False}, "elicitation": {}},
-                "serverInfo": {"name": "integra-print", "version": "1.3.0"},
-                "instructions": "Геометрию этикетки считает сервер: label_layout или layout placement=center. Покажите возвращённый PNG, принтер, размер и число копий и спросите, печатать ли. Слова пользователя сами по себе не разрешение. Не передавайте confirmed, код и фразу. Вызовите print_execute: клиент с elicitation покажет карточку в этом чате, остальные клиенты оставляют резервную страницу. Повторный вызов не создаёт вторую печать.",
+                "serverInfo": {"name": "integra-print", "version": "1.4.1"},
+                "instructions": "The server computes layout: use label_layout or layout with placement=center. A line role is only primary, secondary or body. Show the returned PNG, the printer, the size and the copy count. Words from the user are not consent. Do not send confirmed, a code, or a phrase. print_execute does not print twice. print_physical_confirm only returns a page URL and never sets owner_verified. The human types the acceptance phrase on that page.",
             })
         if method == "tools/list":
             allowed = set(client.get("scopes") or [])

@@ -4,15 +4,15 @@
 
 | Scope | Tools |
 |---|---|
-| `printers.read` | `printers_list`, `printer_status`, `printer_capabilities`, `media_status`, `consumables_status`, `print_history` |
-| `labels.prepare` | `media_set`, `label_create`, `label_layout`, `label_update`, `label_preview`, `label_validate`, `label_batch_prepare` |
+| `printers.read` | `printers_list`, `printer_status`, `printer_capabilities`, `media_status`, `consumables_status`, `print_history`, `print_batch_list` |
+| `labels.prepare` | `media_set`, `label_create`, `label_layout`, `label_update`, `label_preview`, `label_validate`, `label_batch_prepare`, `print_batch_create`, `print_batch_preview` |
 | `templates.read` | `templates_list`, `template_get`, `template_preview` |
 | `templates.write` | `template_create`, `template_update` |
-| `documents.search` | `document_search`, `document_get_metadata` |
-| `documents.preview` | `document_preview` |
-| `print.prepare` | `document_prepare`, `print_prepare`, `print_status` |
-| `print.execute` | `print_execute` |
-| `print.cancel` | `print_cancel` |
+| `documents.search` | `document_search`, `document_get_metadata`, `document_import_status` |
+| `documents.preview` | `document_preview`, `document_import`, `document_create`, `document_delete` |
+| `print.prepare` | `document_prepare`, `print_prepare`, `print_status`, `print_batch_prepare`, `print_batch_status`, `print_consent_refresh`, `print_physical_confirm` |
+| `print.execute` | `print_execute`, `print_batch_execute` |
+| `print.cancel` | `print_cancel`, `print_batch_cancel` |
 
 `media_set` uses `labels.prepare`. It does not add a new scope. A client with only `printers.read` can see the recorded roll and cannot change it.
 

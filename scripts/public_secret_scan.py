@@ -13,11 +13,15 @@ NEEDLES = (
     "-----BEGIN PRIVATE KEY-----",
     "-----BEGIN RSA PRIVATE KEY-----",
     "-----BEGIN OPENSSH PRIVATE KEY-----",
+    "-----BEGIN EC PRIVATE KEY-----",
+    "PRIVATE KEY-----",
     "AKIA",
     "xoxb-",
     "ghp_",
     "github_pat_",
 )
+# Product names that must not appear in the public tree. Matched case-insensitively.
+NAME_NEEDLES = ("vistmaster",)
 SKIP = {".git", ".venv", "var", "__pycache__"}
 bad = []
 for path in ROOT.rglob("*"):
@@ -32,8 +36,12 @@ for path in ROOT.rglob("*"):
     except UnicodeDecodeError:
         bad.append(f"binary {path.relative_to(ROOT)}")
         continue
+    folded = text.casefold()
     for needle in NEEDLES:
-        if needle in text:
+        if needle in text or needle.casefold() in folded:
+            bad.append(f"{path.relative_to(ROOT)}: {needle}")
+    for needle in NAME_NEEDLES:
+        if needle.casefold() in folded:
             bad.append(f"{path.relative_to(ROOT)}: {needle}")
 if bad:
     print("\n".join(bad))

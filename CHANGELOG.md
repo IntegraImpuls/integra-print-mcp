@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.1 — release candidate
+
+1.4.0 was never published. 1.4.1 adds the document and batch tools that 1.3.0 did not ship.
+
+- 39 MCP tools. The new English tools are document import and create, batch prepare and execute, consent refresh, and physical acceptance.
+- The server computes layout. `print_execute` does not print twice. `print_physical_confirm` only returns a page URL and never sets `owner_verified`.
+- PDF bytes are checked by the in-tree `pdfguard` module. The PDF cap is 8 MiB. The MCP HTTP body cap is 12000000 bytes so that base64 can arrive. No new PDF library was added.
+- Caller imports stay `synthetic=true`, which is the catalog-visibility flag, and add `source=client_bytes`.
+- File transport is VERIFIED by the tests in this tree. CUPS, USB, network printers and TSPL stay EXPERIMENTAL. Linux GitHub CI is EXPERIMENTAL until a public workflow run exists. Google Drive, ChatGPT, voice and other clouds were not tested here.
+- `pip-audit -r requirements.txt` fails closed. The Python 3.10 proof environment has Pillow 12.3.0. Python 3.12 resolves Pillow 13.0.0, and CVE-2026-137940 still has no published fix. The workflow does not skip that result.
+
 ## 1.3.0 — first public release
 
 Integra Print MCP 1.3.0 is the first public release.

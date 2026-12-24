@@ -1,13 +1,15 @@
 # Roadmap
 
-This list is intent. Nothing below 1.3.0's documented behavior is already shipped.
+This list is intent. Shipped behavior is in the changelog. Status words in the compatibility matrix are the only status words.
 
-## 1.4 — Document printing
+## 1.4.1 — Document import and batches
 
-- Upload a user's PDF.
-- Prepare selected pages.
-- Copy count, preview and page-size checks.
-- Safe handling of uploaded files.
+Shipped in this release candidate, with the status in [docs/en/compatibility.md](docs/en/compatibility.md):
+
+- Client PDF bytes, structural checks, A4 text, one-consent batches, consent refresh, and a physical acceptance page.
+- File transport for those flows is covered by tests in this tree.
+
+## 1.5 — External document providers
 
 ## 1.5 — External document providers
 
