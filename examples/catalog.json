@@ -1,0 +1,14 @@
+[
+  {
+    "id": "sample-act-15",
+    "title": "Sample certificate 15",
+    "kind": "certificate",
+    "number": "15",
+    "date": "2026-01-15",
+    "counterparty": "Example Supplies",
+    "pages": 1,
+    "synthetic": true,
+    "text": "This is a fictional one-page certificate used as a demo.",
+    "preview": ""
+  }
+]

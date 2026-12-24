@@ -1,0 +1,7 @@
+{
+  "printer": "tsc-te200",
+  "media": "100x50",
+  "idempotency_key": "sample-label-100x50",
+  "name": "Sample cable",
+  "lines": ["Sample cable 2 m", "SKU SAMPLE-2M"]
+}

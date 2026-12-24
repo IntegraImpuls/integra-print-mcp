@@ -1,0 +1,318 @@
+#!/usr/bin/python3
+"""CUPS backend tsclp — write TSPL/raw to a usblp character device.
+
+Does not use libusb. Does not open /dev/bus/usb.
+Discovery (no args) lists the character node.
+Print (5 or 6 args) copies the job to usblp once.
+
+usblp file_operations have read/write/poll/ioctl and no fsync.
+VFS therefore returns EINVAL from fsync(2). That errno is not a
+failed write. A previous build called fsync after a successful
+os.write and reported the OSError as a write failure (errno 22).
+Character devices are not fsynced.
+
+usblp_write does not return EINVAL. Partial progress is logged.
+If any byte was accepted and a later write fails, the backend exits 1
+so CUPS does not retry a transfer whose remainder is unknown.
+Exit 6 is used only when zero bytes were written.
+"""
+from __future__ import annotations
+
+import errno
+import glob
+import os
+import signal
+import stat
+import sys
+import time
+
+SCHEME = "tsclp"
+BACKEND_OK = 0
+BACKEND_FAILED = 1
+BACKEND_RETRY = 6
+WRITE_DEADLINE_S = 25
+MAX_JOB_BYTES = 2_000_000
+LOG_PATH = os.environ.get("TSCLP_LOG", "/var/log/tsclp-transfer.log")
+FORBIDDEN = (b"GAPDETECT", b"BLINEDETECT", b"AUTODETECT")
+# Exact service payloads. Ordinary jobs never reach this set: they contain
+# BITMAP and PRINT. Anything else, including GAPDETECT with arguments or a
+# browser-supplied string, stays on the ordinary check below.
+_SERVICE_EXACT = frozenset(
+    {
+        b"SET RIBBON OFF\r\nSIZE 75 mm, 120 mm\r\nGAPDETECT\r\nHOME\r\n",
+        b"SET RIBBON OFF\r\nSIZE 75 mm, 120 mm\r\nFORMFEED\r\n",
+        b"SET RIBBON OFF\r\nSIZE 100 mm, 50 mm\r\nGAPDETECT\r\nHOME\r\n",
+        b"SET RIBBON OFF\r\nSIZE 100 mm, 50 mm\r\nFORMFEED\r\n",
+    }
+)
+
+
+class TransferError(Exception):
+    def __init__(self, stage: str, err: int | None, written: int, detail: str):
+        super().__init__(detail)
+        self.stage = stage
+        self.err = err
+        self.written = written
+        self.detail = detail
+
+
+def info(msg: str) -> None:
+    sys.stderr.write(f"INFO: {msg}\n")
+    sys.stderr.flush()
+    line = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + " " + msg + "\n"
+    try:
+        fd = os.open(LOG_PATH, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o640)
+        try:
+            os.write(fd, line.encode("utf-8"))
+        finally:
+            os.close(fd)
+    except OSError:
+        pass
+
+
+def state(msg: str) -> None:
+    sys.stderr.write(f"STATE: {msg}\n")
+    sys.stderr.flush()
+
+
+def is_char(path: str) -> bool:
+    try:
+        return stat.S_ISCHR(os.stat(path).st_mode)
+    except OSError:
+        return False
+
+
+def is_allowed_file(path: str) -> bool:
+    if os.environ.get("TSCLP_ALLOW_FILE") != "1":
+        return False
+    if not path.startswith("/tmp/"):
+        return False
+    parent = os.path.dirname(path)
+    return os.path.isdir(parent)
+
+
+def list_nodes() -> list[str]:
+    found: list[str] = []
+    for path in ["/dev/tsc-te200-lp", *sorted(glob.glob("/dev/usb/lp[0-9]*"))]:
+        if is_char(path) and path not in found:
+            found.append(path)
+    return found
+
+
+def uri_path() -> str | None:
+    uri = os.environ.get("DEVICE_URI") or ""
+    if ":" not in uri:
+        return None
+    path = uri.split(":", 1)[1]
+    if path.startswith("//"):
+        path = path[1:]
+    if not path or path in {"te200", "tsc-te200", "lp"}:
+        return None
+    if not path.startswith("/"):
+        path = "/" + path
+    return path
+
+
+def resolve_node() -> str | None:
+    path = uri_path()
+    if path:
+        # Explicit URI never falls back to another usblp node.
+        if is_char(path) or is_allowed_file(path):
+            return path
+        return None
+    nodes = list_nodes()
+    return nodes[0] if nodes else None
+
+
+def discover() -> int:
+    for node in list_nodes():
+        sys.stdout.write(
+            f'direct {SCHEME}:{node} "TSC TE200" "TSC TE200 usblp {node}" '
+            f'"MFG:TSC;MDL:TE200;SN:000001;"\n'
+        )
+    return 0
+
+
+def _read_job(src_path: str | None) -> bytes:
+    if src_path:
+        fd = os.open(src_path, os.O_RDONLY)
+        try:
+            chunks: list[bytes] = []
+            total = 0
+            while True:
+                chunk = os.read(fd, 65536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_JOB_BYTES:
+                    raise TransferError("read", None, 0, f"job larger than {MAX_JOB_BYTES}")
+                chunks.append(chunk)
+            return b"".join(chunks)
+        finally:
+            os.close(fd)
+    data = sys.stdin.buffer.read(MAX_JOB_BYTES + 1)
+    if len(data) > MAX_JOB_BYTES:
+        raise TransferError("read", None, 0, f"job larger than {MAX_JOB_BYTES}")
+    return data
+
+
+def _check_payload(data: bytes) -> str:
+    """Return 'service' or 'print'. Ordinary rules are unchanged.
+
+    A service command is accepted only when the bytes are one of the four
+    sequences above. A print job still needs BITMAP and exactly PRINT 1,1,
+    and still cannot contain GAPDETECT, BLINEDETECT or AUTODETECT.
+    """
+    if not data:
+        raise TransferError("check", None, 0, "empty job")
+    if data in _SERVICE_EXACT:
+        return "service"
+    head, sep, _rest = data.partition(b"BITMAP ")
+    if sep != b"BITMAP ":
+        raise TransferError("check", None, 0, "refusing job without BITMAP")
+    if not data.endswith(b"PRINT 1,1\r\n"):
+        raise TransferError("check", None, 0, "refusing job that is not exactly PRINT 1,1")
+    upper = head.upper()
+    for token in FORBIDDEN:
+        if token in upper:
+            raise TransferError("check", None, 0, f"refusing {token.decode()} (no calibration)")
+    return "print"
+
+
+def _open_dest(dest: str) -> int:
+    if is_allowed_file(dest):
+        return os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    if is_char(dest):
+        # Blocking write. usblp completes each URB before returning.
+        return os.open(dest, os.O_RDWR)
+    return os.open(dest, os.O_WRONLY)
+
+
+def copy_job(src_path: str | None, dest: str) -> tuple[int, int, int, str]:
+    data = _read_job(src_path)
+    kind = _check_payload(data)
+    prepared = len(data)
+    info(f"prepared_bytes={prepared} dest={dest} binary=1 payload_class={kind}")
+    if kind == "service":
+        info("service_exact=1 calibration_proof=0 retry=no")
+    state_box = {"written": 0, "calls": 0}
+
+    def _alarm(signum, frame):  # noqa: ARG001
+        raise TransferError(
+            "timeout",
+            errno.ETIMEDOUT,
+            state_box["written"],
+            f"write deadline {WRITE_DEADLINE_S}s after {state_box['written']} bytes",
+        )
+
+    previous = signal.signal(signal.SIGALRM, _alarm)
+    signal.alarm(WRITE_DEADLINE_S)
+    dest_fd = _open_dest(dest)
+    fsync_note = "not-reached"
+    try:
+        off = 0
+        while off < prepared:
+            try:
+                n = os.write(dest_fd, data[off:])
+            except TransferError:
+                raise
+            except OSError as exc:
+                err = exc.errno or 0
+                info(
+                    f"write_errno={err} {errno.errorcode.get(err, '?')} "
+                    f"call={state_box['calls']} written={state_box['written']} prepared={prepared}"
+                )
+                raise TransferError("write", err, state_box["written"], os.strerror(err)) from exc
+            state_box["calls"] += 1
+            if n <= 0:
+                info(
+                    f"write_n={n} call={state_box['calls']} "
+                    f"written={state_box['written']} prepared={prepared}"
+                )
+                raise TransferError("write", None, state_box["written"], f"short write n={n}")
+            state_box["written"] += n
+            off += n
+            info(
+                f"write_n={n} call={state_box['calls']} "
+                f"written={state_box['written']} prepared={prepared} errno=0"
+            )
+        if is_char(dest):
+            # No fsync op on usblp. Calling it returns EINVAL and is not a USB error.
+            fsync_note = "skipped-char-device"
+            info("fsync=skipped-char-device reason=usblp-has-no-fsync-op")
+        else:
+            try:
+                os.fsync(dest_fd)
+                fsync_note = "ok"
+                info("fsync=ok")
+            except OSError as exc:
+                err = exc.errno or 0
+                fsync_note = f"errno-{err}"
+                info(f"fsync_errno={err} {errno.errorcode.get(err, '?')} written={state_box['written']}")
+                raise TransferError("fsync", err, state_box["written"], os.strerror(err)) from exc
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
+        os.close(dest_fd)
+    if state_box["written"] != prepared:
+        raise TransferError(
+            "write",
+            None,
+            state_box["written"],
+            f"short transfer {state_box['written']}/{prepared}",
+        )
+    return prepared, state_box["written"], state_box["calls"], fsync_note
+
+
+def print_job(argv: list[str]) -> int:
+    job_id, user, title = argv[1], argv[2], argv[3]
+    copies = argv[4]
+    src_path = argv[6] if len(argv) >= 7 and argv[6] else None
+    info(f"backend_start job={job_id} user={user} title={title} cups_copies={copies} ignored=1")
+    node = resolve_node()
+    if not node:
+        state("+offline-report")
+        info("Waiting for printer to become available.")
+        info("usblp node missing. Physical print did not start. written=0")
+        return BACKEND_RETRY
+    if os.environ.get("TSCLP_ALLOW_FILE") == "1" and is_char(node):
+        info("refusing character device while TSCLP_ALLOW_FILE=1 written=0")
+        return BACKEND_FAILED
+    state("+connecting-to-device")
+    info(f"Sending job {job_id} ({title}) as {user} to {node}")
+    try:
+        prepared, written, calls, fsync_note = copy_job(src_path, node)
+    except TransferError as exc:
+        state("+offline-report")
+        info(
+            f"transfer_fail stage={exc.stage} errno={exc.err} "
+            f"written={exc.written} detail={exc.detail}"
+        )
+        # Do not let CUPS retry. A later manual send is allowed only when
+        # this log shows written=0. Any accepted byte makes another send
+        # unsafe until the owner says the previous label did not come out
+        # and explicitly authorizes another one.
+        info("retry=no")
+        return BACKEND_FAILED
+    sys.stderr.write("PAGE: 1 1\n")
+    info(
+        f"transfer_ok prepared={prepared} written={written} "
+        f"write_calls={calls} fsync={fsync_note} exit=0"
+    )
+    info(f"Wrote {written} bytes to {node}. CUPS transmission is not owner physical confirmation.")
+    state("-connecting-to-device")
+    state("-offline-report")
+    return BACKEND_OK
+
+
+def main() -> int:
+    if len(sys.argv) == 1:
+        return discover()
+    if len(sys.argv) < 6:
+        sys.stderr.write(f"ERROR: Usage: {SCHEME} job-id user title copies options [file]\n")
+        return BACKEND_FAILED
+    return print_job(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

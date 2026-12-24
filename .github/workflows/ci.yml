@@ -1,0 +1,51 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+      - name: Unit and protocol tests
+        env:
+          STUDIO_TRANSPORT: file
+        run: |
+          unset STUDIO_LP || true
+          unset STUDIO_ENGINE || true
+          .venv/bin/python tests/test_media_set.py
+          .venv/bin/python tests/test_api.py
+          .venv/bin/python tests/test_render.py
+          .venv/bin/python tests/test_assistant.py
+          .venv/bin/python tests/test_protocol.py
+          .venv/bin/python tests/test_file_confirm.py
+          .venv/bin/python tests/test_surface.py
+      - name: Secret pattern check
+        run: .venv/bin/python scripts/public_secret_scan.py
+      - name: Doc links
+        run: .venv/bin/python scripts/check_doc_links.py
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build file-transport image
+        run: docker build -f packaging/docker/Dockerfile -t integra-print:ci .
+      - name: Health inside the container
+        run: |
+          docker run --rm --network host \
+            -e STUDIO_TRANSPORT=file \
+            -e STUDIO_HOST=127.0.0.1 \
+            -e STUDIO_PORT=8088 \
+            -e STUDIO_DATA=/tmp/integra-print \
+            integra-print:ci \
+            python3 scripts/docker_health.py

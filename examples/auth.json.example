@@ -1,0 +1,18 @@
+{
+  "clients": [
+    {
+      "id": "assistant",
+      "sha256": "REPLACE_WITH_SHA256_OF_A_TOKEN_YOU_GENERATED",
+      "scopes": [
+        "printers.read",
+        "templates.read",
+        "labels.prepare",
+        "documents.search",
+        "documents.preview",
+        "print.prepare",
+        "print.execute",
+        "print.cancel"
+      ]
+    }
+  ]
+}

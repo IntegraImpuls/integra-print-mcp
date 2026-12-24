@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f4e5f">
+  <title>Integra Print Studio</title>
+  <link rel="stylesheet" href="/static/studio.css">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="icon" href="/static/icon-192.png">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+</head>
+<body>
+  <div id="offline" class="offline" hidden>Нет связи со студией. Черновик на этом устройстве сохранён. Накопленные задания сами не отправятся.</div>
+  <header class="app-header">
+    <div class="brand"><svg class="mark" viewBox="0 0 64 40" aria-hidden="true"><rect x="1" y="1" width="62" height="38" rx="2"></rect><rect x="16" y="11" width="32" height="18"></rect><path d="M20 20 H44"></path></svg> Integra Print Studio</div>
+    <span class="spacer"></span>
+    <span id="roll-chip" class="chip">Рулон</span>
+    <span id="printer-chip" class="chip">Принтер</span>
+    <button type="button" id="settings-btn" class="hide-phone" title="Настройки">Настройки</button>
+    <button type="button" id="theme-btn" class="hide-phone">Тема</button>
+  </header>
+  <main id="screen"></main>
+  <nav class="bottom-nav" aria-label="Разделы">
+    <button type="button" data-go="home">Главная</button>
+    <button type="button" data-go="templates">Шаблоны</button>
+    <button type="button" data-go="create">Создать</button>
+    <button type="button" data-go="service">Принтер</button>
+    <button type="button" data-go="history">История</button>
+  </nav>
+  <script src="/static/editor.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

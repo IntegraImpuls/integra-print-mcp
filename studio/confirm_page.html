@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Подтверждение печати</title>
+<link rel="stylesheet" href="/static/studio.css?v=181">
+<link rel="stylesheet" href="/static/confirm.css?v=181">
+</head>
+<body class="confirm-body">
+<header class="confirm-bar">
+  <strong>Подтверждение печати</strong>
+  <span class="spacer"></span>
+  <button type="button" id="theme-btn">Тема</button>
+</header>
+<main class="confirm-layout">
+<section class="confirm-card" id="confirm-cluster">
+@@BODY@@
+</section>
+@@PREVIEW@@
+</main>
+@@DIALOG@@
+<script src="/static/confirm.js?v=181"></script>
+</body>
+</html>

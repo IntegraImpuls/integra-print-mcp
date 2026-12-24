@@ -1,0 +1,32 @@
+"""Release surface: 26 tools, loopback default, file transport, no self-approval."""
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from integra_print_mcp.server import tool_schema
+from studio.mcpapi import SCOPES, print_execute
+from studio.web import ip_allowed
+
+
+def main():
+    os.environ.pop("INTEGRA_PRINT_ALLOW", None)
+    names = [item["name"] for item in tool_schema()]
+    assert len(names) == 26, names
+    assert len(SCOPES) == 26
+    assert set(names) == set(SCOPES)
+    assert SCOPES["media_set"] == "labels.prepare"
+    assert SCOPES["print_execute"] == "print.execute"
+    assert ip_allowed("127.0.0.1") is True
+    assert ip_allowed("203.0.113.10") is False
+    blocked = print_execute(Path(tempfile.mkdtemp()), {"confirmed": True, "print_token": "x"})
+    assert blocked["ok"] is False
+    assert blocked["sent"] is False
+    print("surface ok")
+
+
+if __name__ == "__main__":
+    main()

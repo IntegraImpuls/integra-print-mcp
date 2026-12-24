@@ -1,0 +1,21 @@
+[Unit]
+Description=Integra Print MCP
+After=network.target integra-print-studio.service
+
+[Service]
+Type=simple
+User=integra-print
+Group=integra-print
+WorkingDirectory=/opt/integra-print
+Environment=PYTHONPATH=/opt/integra-print
+Environment=PRINT_MCP_HOST=127.0.0.1
+Environment=PRINT_MCP_PORT=8092
+Environment=PRINT_MCP_AUTH=/etc/integra-print/auth.json
+Environment=PRINT_PUBLIC_BASE=http://127.0.0.1:8088
+EnvironmentFile=-/etc/integra-print/studio.env
+ExecStart=/opt/integra-print/.venv/bin/python -m integra_print_mcp
+Restart=on-failure
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

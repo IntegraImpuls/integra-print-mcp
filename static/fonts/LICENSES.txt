@@ -1,0 +1,13 @@
+Fonts bundled with Integra Print Studio. They ship in this directory and are not loaded from the internet.
+The SIL Open Font License 1.1 text is OFL-1.1.txt in this directory.
+The font files are unmodified. Reserved Font Names stay with their authors.
+
+PT Sans, PT Serif — ParaType, SIL Open Font License 1.1.
+Noto Sans — Google, SIL Open Font License 1.1.
+Roboto — Google, Apache License 2.0.
+Liberation Sans, Liberation Serif, Liberation Mono — Red Hat, SIL Open Font License 1.1. Debian package fonts-liberation 1.07.4-11.
+DejaVu Sans, DejaVu Serif, DejaVu Sans Mono — DejaVu Fonts license (Bitstream Vera with modifications that permit bundling).
+
+Inter is not bundled: a static Cyrillic build was not fetched. It can be added later as an uploaded TTF/OTF.
+
+User-uploaded fonts stay in the studio data directory and are not committed.

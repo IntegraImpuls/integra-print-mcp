@@ -1,0 +1,15 @@
+# Copy to a file outside the repository. Do not commit secrets.
+STUDIO_HOST=127.0.0.1
+STUDIO_PORT=8088
+STUDIO_DATA=var
+STUDIO_TRANSPORT=file
+# Comma-separated CIDRs. Empty means loopback only.
+INTEGRA_PRINT_ALLOW=
+PRINT_PUBLIC_BASE=http://127.0.0.1:8088
+PRINT_MCP_HOST=127.0.0.1
+PRINT_MCP_PORT=8092
+PRINT_MCP_AUTH=/etc/integra-print/auth.json
+# Optional layout assistant. Leave empty to use built-in rules only.
+INTEGRA_PRINT_ASSISTANT_URL=
+INTEGRA_PRINT_ASSISTANT_MODEL=
+INTEGRA_PRINT_ASSISTANT_KEY_FILE=

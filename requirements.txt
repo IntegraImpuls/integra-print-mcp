@@ -1,0 +1,7 @@
+flask>=3.0
+pillow>=10
+qrcode[pil]>=7.4
+python-barcode>=0.15
+openpyxl>=3.1
+segno>=1.6
+zxing-cpp>=2.2

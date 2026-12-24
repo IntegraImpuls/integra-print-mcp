@@ -1,0 +1,17 @@
+.venv/
+var/
+__pycache__/
+*.pyc
+.DS_Store
+*.env
+.env
+secrets/
+*.key
+*.db
+*.db-wal
+*.db-shm
+playwright-report/
+test-results/
+.pytest_cache/
+dist/
+*.egg-info/

@@ -1,0 +1,21 @@
+[Unit]
+Description=Integra Print Studio
+After=network.target
+
+[Service]
+Type=simple
+User=integra-print
+Group=integra-print
+WorkingDirectory=/opt/integra-print
+Environment=PYTHONPATH=/opt/integra-print
+Environment=STUDIO_HOST=127.0.0.1
+Environment=STUDIO_PORT=8088
+Environment=STUDIO_TRANSPORT=file
+Environment=STUDIO_DATA=/var/lib/integra-print
+EnvironmentFile=-/etc/integra-print/studio.env
+ExecStart=/opt/integra-print/.venv/bin/python -m studio.web
+Restart=on-failure
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

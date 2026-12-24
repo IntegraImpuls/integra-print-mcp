@@ -1,0 +1,20 @@
+name: Bug
+description: A defect in Integra Print MCP
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: Do not include tokens, hostnames from a private network, or customer documents.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version
+      placeholder: "1.3.0"
