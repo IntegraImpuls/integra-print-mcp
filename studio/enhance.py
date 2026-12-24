@@ -1047,7 +1047,7 @@ def document_import(data: Path, args: dict) -> dict:
     except (OSError, subprocess.SubprocessError):
         _drop_import_blobs()
         return _fail("Страницы PDF не разобраны. Файл не сохранён.", status="FAILED", error_code="PDF_SANITIZATION_FAILED")
-    written = sorted((root / "preview").glob(doc_id + "-*.png"))
+    written = sorted((root / "preview").glob(doc_id + "-[0-9]*.png"))
     if len(written) < 1 or len(written) > MAX_PAGES:
         _drop_import_blobs()
         for path in written:

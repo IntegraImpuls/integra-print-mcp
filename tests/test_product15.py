@@ -68,6 +68,13 @@ def test_multipage_text_and_png_import():
         printed = tmp / "imports" / "blobs" / f"{imported['print_sha256']}.pdf"
         assert original.is_file() and printed.is_file()
         assert not (tmp / "imports" / "blobs" / f"{imported['sha256']}.pdf").exists()
+        again = dispatch("doc-test", "document_import", {
+            "content_base64": base64.b64encode(encoded.getvalue()).decode(),
+            "display_name": "mark.png",
+            "idempotency_key": "png-import-again",
+        })
+        assert again["ok"] and again["document_id"] == imported["document_id"]
+        assert (tmp / "imports" / "preview" / f"{imported['document_id']}-p1.png").is_file()
         first = base64.b64encode(b"abc").decode()
         second = base64.b64encode(b"def").decode()
         partial = dispatch("doc-test", "document_import", {
