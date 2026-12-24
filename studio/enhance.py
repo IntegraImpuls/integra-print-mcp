@@ -152,7 +152,7 @@ def sweep_expired(conn) -> dict:
         ("После сбоя нельзя доказать, что данные ушли на принтер.",),
     ).rowcount
     docs = conn.execute(
-        "UPDATE mcp_docjobs SET status='EXPIRED' WHERE status IN ('AWAITING_CONFIRMATION', 'CONFIRMED') AND used_at IS NULL AND expires_at < ?",
+        "UPDATE mcp_docjobs SET status='EXPIRED' WHERE status IN ('AWAITING_CONFIRMATION', 'CONFIRMED') AND used_at IS NULL AND COALESCE(execute_until, expires_at) < ?",
         (now(),),
     ).rowcount
     batches = conn.execute(

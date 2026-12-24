@@ -1,37 +1,27 @@
 # Roadmap
 
-This list is intent. Shipped behavior is in the changelog. Status words in the compatibility matrix are the only status words.
-
-## 1.4.1 — Document import and batches
-
-Shipped in this release candidate, with the status in [docs/en/compatibility.md](docs/en/compatibility.md):
-
-- Client PDF bytes, structural checks, A4 text, one-consent batches, consent refresh, and a physical acceptance page.
-- File transport for those flows is covered by tests in this tree.
+This roadmap records areas of planned work, not delivery dates. Shipped behavior and current support status are described in [CHANGELOG.md](CHANGELOG.md) and the [compatibility matrix](docs/en/compatibility.md).
 
 ## 1.5 — External document providers
 
-## 1.5 — External document providers
-
-- A provider interface.
-- Separate adapters for ERP, CRM, archives and accounting systems.
-- No adapter is bundled in 1.3.0.
+- Define a provider interface.
+- Evaluate separate adapters for ERP, CRM, archives, and accounting systems.
+- No external provider adapter is bundled in 1.5.0.
 
 ## 1.6 — Extended printer support
 
-- More thermal printers, after a device is actually tested.
-- More CUPS setups.
-- Operator-defined media profiles and a documented calibration procedure.
+- Test additional thermal printers and CUPS configurations before documenting support.
+- Add operator-defined media profiles and a documented calibration procedure.
 
 ## 1.7 — MCP client experience
 
-- More reliable image delivery to clients that support it.
-- MCP Apps and an interactive preview where the client allows it.
-- Native confirmation on clients that implement it. The browser page remains the fallback.
+- Improve image delivery for clients that support it.
+- Explore MCP Apps and interactive previews where the client allows them.
+- Support native confirmation on clients that implement it; retain the browser confirmation page as fallback.
 
 ## 2.0 — Distributed printing
 
-- Several print servers and sites.
-- Printer groups, a richer role model, and central audit.
+- Explore multiple print servers and sites.
+- Consider printer groups, a richer role model, and centralized audit.
 
-A version in this list is not a promise of a date.
+Versions in this list are planning labels, not promises of a date.

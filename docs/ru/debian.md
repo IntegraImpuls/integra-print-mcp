@@ -1,16 +1,10 @@
-# Debian и Ubuntu
+# Debian
 
-Проверенный путь: Debian 13 или Ubuntu 24.04 с Python 3.12.
+Выполните из проверенной копии на чистом Debian. Для установки без LibreOffice уберите --with-office. Обе службы используют файловый транспорт и общий каталог /var/lib/integra-print. Перенесите токен в менеджер паролей и удалите начальную копию. Повторный запуск сохраняет auth.json и токен, выставляет root:integra-print 0640. Перед обновлением сохраните данные и конфигурацию. После обновления перезапустите обе службы при пустой очереди.
 
 ```sh
-sudo apt-get update
-sudo apt-get install -y python3 python3-venv python3-pip cups
-sudo useradd --system --create-home --home-dir /var/lib/integra-print --shell /usr/sbin/nologin integra-print
-sudo mkdir -p /opt/integra-print /etc/integra-print /var/lib/integra-print
-sudo rsync -a --exclude .venv --exclude var ./ /opt/integra-print/
-sudo python3 -m venv /opt/integra-print/.venv
-sudo /opt/integra-print/.venv/bin/pip install -r /opt/integra-print/requirements.txt
-sudo chown -R integra-print:integra-print /opt/integra-print /var/lib/integra-print /etc/integra-print
+sudo sh scripts/install-debian.sh --with-office
+sudo cat /etc/integra-print/initial-token
+systemctl status integra-print-studio integra-print-mcp
+curl -fsS http://127.0.0.1:8088/health
 ```
-
-Юниты из `packaging/systemd/` ставьте после появления `auth.json`. Оставьте `STUDIO_TRANSPORT=file`, пока CUPS не настроен. Сервис от root не запускается.

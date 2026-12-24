@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Integra Print MCP — автономная студия печати</title>
+  <meta name="description" content="Автономная студия печати и MCP-сервер для подготовки этикеток и документов с подтверждением человека перед физической печатью.">
+  <link rel="canonical" href="https://integraimpuls.github.io/integra-print-mcp/ru/">
+  <link rel="alternate" hreflang="en" href="https://integraimpuls.github.io/integra-print-mcp/">
+  <link rel="alternate" hreflang="ru" href="https://integraimpuls.github.io/integra-print-mcp/ru/">
+  <link rel="alternate" hreflang="x-default" href="https://integraimpuls.github.io/integra-print-mcp/">
+  <link rel="stylesheet" href="../style.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Integra Print MCP">
+  <meta property="og:title" content="Integra Print MCP — автономная студия печати">
+  <meta property="og:description" content="Локально готовьте этикетки и документы; для физической печати нужно подтверждение человека.">
+  <meta property="og:url" content="https://integraimpuls.github.io/integra-print-mcp/ru/">
+  <meta property="og:image" content="https://raw.githubusercontent.com/IntegraImpuls/integra-print-mcp/main/assets/branding/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#162d42">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Integra Print MCP","applicationCategory":"DeveloperApplication","operatingSystem":"Linux","description":"Автономная студия печати и MCP-сервер для подготовки этикеток и документов с подтверждением человека.","license":"https://www.apache.org/licenses/LICENSE-2.0","url":"https://integraimpuls.github.io/integra-print-mcp/ru/","codeRepository":"https://github.com/IntegraImpuls/integra-print-mcp","inLanguage":"ru"}
+  </script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="./">Integra Print MCP</a><nav aria-label="Язык"><a href="../" lang="en">English</a><a href="./" lang="ru" aria-current="page">Русский</a></nav></header>
+  <main>
+    <section class="hero">
+      <p class="eyebrow">Автономная установка · Открытый исходный код · Model Context Protocol</p>
+      <h1>Подготовьте задание. Подтверждение остаётся за человеком.</h1>
+      <p class="lead">Integra Print MCP объединяет браузерную студию этикеток и MCP-сервер для подготовки этикеток и документов. Начните с файлового режима: он записывает задания на диск и не обращается к принтеру.</p>
+      <div class="actions"><a class="button primary" href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/README.ru.md">Краткое руководство</a><a class="button" href="https://github.com/IntegraImpuls/integra-print-mcp">Исходный код на GitHub</a></div>
+      <p class="callout"><strong>Для физической печати оператор отдельно настраивает транспорт и подтверждает именно подготовленное задание.</strong> Реплика в чате и <code>confirmed=true</code> не разрешают печать.</p>
+    </section>
+
+    <section aria-labelledby="features-title">
+      <h2 id="features-title">Возможности</h2>
+      <div class="cards">
+        <article><h3>Макеты этикеток</h3><p>Форматы 100×50 мм и 75×120 мм с серверным предпросмотром.</p></article>
+        <article><h3>Подготовка документов</h3><p>Предпросмотр файлов, переданных клиентом. Сервер не загружает документы по URL.</p></article>
+        <article><h3>Подключение MCP-клиента</h3><p>Инструменты MCP для шаблонов, предпросмотра, подготовки и поддерживаемых сценариев.</p></article>
+      </div>
+    </section>
+
+    <section aria-labelledby="start-title">
+      <h2 id="start-title">Локальный запуск</h2>
+      <p>Python 3.10 или новее. Из каталога клонированного репозитория:</p>
+      <pre><code>python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+STUDIO_TRANSPORT=file STUDIO_HOST=127.0.0.1 \
+  .venv/bin/python -m studio.web</code></pre>
+      <p>Откройте <code>http://127.0.0.1:8088/</code>. В файловом режиме health endpoint сообщает <code>physical_print: false</code>.</p>
+    </section>
+
+    <section aria-labelledby="docs-title">
+      <h2 id="docs-title">Документация</h2>
+      <ul class="link-list">
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/installation.md">Установка и настройка службы</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/mcp-clients.md">Настройка MCP-клиента</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/mcp-tools.md">Инструменты MCP</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/mcp-tools.json">машиночитаемый каталог</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/confirmation.md">Подтверждение</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/physical-acceptance.md">Физическая приёмка</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/compatibility.md">Матрица совместимости</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/limitations.md">Ограничения</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/backup.md">Резервная копия</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/restore.md">Восстановление</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/diagnostics.md">Диагностика</a></li>
+      </ul>
+      <p>Перед публикацией сервиса за пределами loopback прочитайте <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/SECURITY.md">правила безопасности</a>. Примеры оборудования не являются списком сертифицированных устройств.</p>
+    </section>
+  </main>
+  <footer><span>Разработчик — «Интегра Импульс» · Apache-2.0</span><nav aria-label="Ссылки на проект"><a href="https://github.com/IntegraImpuls/integra-print-mcp">Репозиторий</a><a href="https://github.com/IntegraImpuls/integra-print-mcp/issues">Обсуждения и ошибки</a><a href="../llms.txt">llms.txt</a></nav></footer>
+</body>
+</html>

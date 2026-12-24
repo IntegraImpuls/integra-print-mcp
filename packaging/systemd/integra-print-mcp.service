@@ -8,6 +8,8 @@ User=integra-print
 Group=integra-print
 WorkingDirectory=/opt/integra-print
 Environment=PYTHONPATH=/opt/integra-print
+Environment=STUDIO_DATA=/var/lib/integra-print
+Environment=STUDIO_TRANSPORT=file
 Environment=PRINT_MCP_HOST=127.0.0.1
 Environment=PRINT_MCP_PORT=8092
 Environment=PRINT_MCP_AUTH=/etc/integra-print/auth.json

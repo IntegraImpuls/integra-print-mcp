@@ -1,4 +1,9 @@
-# Software bill of materials — 1.5.0 candidate
+# Candidate inventory
+
+[sbom.spdx.json](sbom.spdx.json) covers the application and 14 resolved Python runtime dependencies checked against the Compose image on 2026-12-25. It excludes the base OS, system tools, package installer and fonts. See [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Previous image snapshot
+
 
 This file is the resolved set of the file-transport image. It is not a GitHub Release asset. The image was built on 2026-12-24 from `packaging/docker/Dockerfile` (`python:3.12-slim-bookworm`) while the tree was `53a64654e7a2e4d170c269dcae03eb1a15446516`. `requirements.txt` did not change in `707678d` or `8699cc8`.
 

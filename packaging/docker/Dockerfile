@@ -4,6 +4,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends qpdf poppler-utils \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --create-home --uid 10001 --shell /usr/sbin/nologin integra
+RUN mkdir -p /var/lib/integra-print && chown integra:integra /var/lib/integra-print
 WORKDIR /opt/integra-print
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

@@ -1245,24 +1245,36 @@ def _execute_doc(data: Path, job_id: str) -> dict:
             sent=False,
             error_code="TRANSPORT_UNVERIFIED",
         )
-    if not physical_enabled():
-        with connect(data) as conn:
-            conn.execute("UPDATE mcp_docjobs SET used_at=?, status=? WHERE id=? AND used_at IS NULL", (now(), "accepted_file", job_id))
-            conn.commit()
+    # Commit the one-shot claim before transport. A crash leaves delivery
+    # unknown, never a reusable permission. Cancellation competes for this row.
+    physical = physical_enabled()
+    with connect(data) as conn:
+        stamp = now()
+        claim = conn.execute(
+            """UPDATE mcp_docjobs SET used_at=?, status=?
+               WHERE id=? AND used_at IS NULL AND approved_at IS NOT NULL
+               AND status='CONFIRMED' AND COALESCE(execute_until, expires_at)>=?
+               AND payload_hash=? AND client_id=?""",
+            (stamp, "DELIVERY_UNKNOWN" if physical else "accepted_file",
+             job_id, stamp, file_hash, row["client_id"]),
+        )
+        conn.commit()
+        if claim.rowcount != 1:
+            return _fail("Разрешение уже недействительно.", status="FAILED", sent=False)
+    if not physical:
         return _ok(status="accepted_file", sent=False, copies=row["copies"], physical_confirmation=False)
     program = os.environ.get("STUDIO_LP", "/usr/bin/lp")
     import subprocess
-    proc = subprocess.run([program, "-d", "Canon-MP495", "-n", str(row["copies"]), "-t", job_id, str(path)], capture_output=True, text=True, timeout=20, check=False)
-    status = "SENT_TO_PRINTER" if proc.returncode == 0 else "FAILED"
+    try:
+        proc = subprocess.run([program, "-d", "Canon-MP495", "-n", str(row["copies"]), "-t", job_id, str(path)], capture_output=True, timeout=20, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return _fail("Результат доставки неизвестен. Повтор заблокирован.", status="DELIVERY_UNKNOWN")
+    if proc.returncode:
+        return _fail("Очередь не подтвердила приём. Повтор заблокирован.", status="DELIVERY_UNKNOWN")
     with connect(data) as conn:
-        conn.execute(
-            "UPDATE mcp_docjobs SET used_at=?, status=?, error=? WHERE id=? AND used_at IS NULL",
-            (now(), status, "" if proc.returncode == 0 else (proc.stderr or "")[:180], job_id),
-        )
+        conn.execute("UPDATE mcp_docjobs SET status='SENT_TO_PRINTER' WHERE id=? AND status='DELIVERY_UNKNOWN'", (job_id,))
         conn.commit()
-    if proc.returncode != 0:
-        return _fail("Очередь Canon не приняла задание. Автоматического повтора нет.", status="FAILED", sent=False)
-    return _ok(status=status, sent=True, physical_confirmation=False, paper_out_confirmed=False, copies=row["copies"])
+    return _ok(status="SENT_TO_PRINTER", sent=True, physical_confirmation=False, paper_out_confirmed=False, copies=row["copies"])
 
 
 def print_execute(data: Path, args: dict) -> dict:
@@ -1310,26 +1322,23 @@ def print_status(data: Path, job_id: str) -> dict:
 
 def print_cancel(data: Path, job_id: str) -> dict:
     with connect(data) as conn:
+        conn.execute("BEGIN IMMEDIATE")
         if not _actor_sees(conn, job_id):
             return _fail("Задание не найдено.", status="UNKNOWN")
         row = conn.execute("SELECT id, status FROM jobs WHERE id=?", (job_id,)).fetchone()
         if row:
-            if str(row["status"]).casefold() in {"sent_to_printer", "physical_confirmation_pending", "owner_verified"}:
-                conn.execute("UPDATE jobs SET status=?, error=? WHERE id=?", ("UNKNOWN", "Часть данных могла уйти на устройство. Повтор не создаётся.", job_id))
-                conn.commit()
-                return _ok(status="UNKNOWN", cancelled=False, note="Уже переданное задание не повторяется и не объявляется отменённым на бумаге.")
+            if str(row["status"]).casefold() not in {"awaiting_confirmation", "confirmed", "queued", "prepared"}:
+                return _ok(status=row["status"], cancelled=False)
             conn.execute("UPDATE jobs SET status=? WHERE id=?", ("CANCELLED", job_id))
-            conn.execute("UPDATE print_tokens SET expires_at=? WHERE instr(job_ids, ?) > 0 AND used_at IS NULL", ("2000-01-01 00:00:00", job_id))
+            conn.execute("UPDATE print_tokens SET approved_at=NULL, execute_until=NULL, expires_at=? WHERE instr(job_ids, ?) > 0 AND used_at IS NULL", ("2000-01-01 00:00:00", job_id))
             conn.commit()
             return _ok(status="CANCELLED", cancelled=True)
         doc = conn.execute("SELECT id, status FROM mcp_docjobs WHERE id=?", (job_id,)).fetchone()
         if not doc:
             return _fail("Задание не найдено.", status="UNKNOWN")
-        if str(doc["status"]).casefold() in {"sent_to_printer", "owner_verified"}:
-            conn.execute("UPDATE mcp_docjobs SET status=?, error=? WHERE id=?", ("UNKNOWN", "Повтор не создаётся.", job_id))
-            conn.commit()
-            return _ok(status="UNKNOWN", cancelled=False)
-        conn.execute("UPDATE mcp_docjobs SET status=?, expires_at=? WHERE id=?", ("CANCELLED", "2000-01-01 00:00:00", job_id))
+        if str(doc["status"]).casefold() not in {"awaiting_confirmation", "confirmed", "queued", "prepared"}:
+            return _ok(status=doc["status"], cancelled=False)
+        conn.execute("UPDATE mcp_docjobs SET status=?, approved_at=NULL, execute_until=NULL, expires_at=? WHERE id=?", ("CANCELLED", "2000-01-01 00:00:00", job_id))
         conn.commit()
     return _ok(status="CANCELLED", cancelled=True)
 
@@ -1378,7 +1387,7 @@ def record_owner_verified(data: Path, job_ids: list[str], quote: str, operation_
 def print_history(data: Path) -> dict:
     with connect(data) as conn:
         rows = []
-        for row in conn.execute("SELECT id, created_at, media_id, copies, status, error FROM jobs ORDER BY created_at DESC LIMIT 30"):
+        for row in conn.execute("SELECT id, created_at, media_id, copies, status, error FROM jobs UNION ALL SELECT id, created_at, printer, copies, status, error FROM mcp_docjobs ORDER BY created_at DESC LIMIT 30"):
             if _actor_sees(conn, row["id"]):
                 rows.append(dict(row))
     return _ok(jobs=rows, paper_out_confirmed=False)
@@ -1398,6 +1407,12 @@ def dispatch(client_id: str, tool: str, args: dict) -> dict:
         result = _fail("Неизвестный инструмент.")
     else:
         key = "".join(ch for ch in str((args or {}).get("idempotency_key") or "") if ch.isalnum() or ch in "-_")[:80]
+        if key:
+            # A legacy cache record has no verifiable owner. Never replay it.
+            with connect(data) as conn:
+                if conn.execute("SELECT 1 FROM mcp_idem WHERE key=?", (key,)).fetchone():
+                    return _fail("Legacy idempotency key. Check history before retrying.")
+            key = "v2:" + hashlib.sha256(json.dumps([client_id, key]).encode()).hexdigest()
         request_hash = _request_hash(tool, {k: v for k, v in (args or {}).items() if k != "idempotency_key"})
         with connect(data) as conn:
             prior = _idem_get(conn, key, tool, request_hash)

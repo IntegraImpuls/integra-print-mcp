@@ -1,0 +1,9 @@
+name: Documentation problem
+description: Report a documentation problem issue
+body:
+  - type: textarea
+    attributes:
+      label: Page, confusing step and proposed correction
+      description: Exclude credentials, private addresses, personal information, real documents and job identifiers.
+    validations:
+      required: true

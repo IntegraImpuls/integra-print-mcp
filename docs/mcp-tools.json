@@ -10,7 +10,7 @@
   "tools": [
     {
       "name": "printers_list",
-      "purpose": "Принтеры из комплекта и из printers.json. Запись в списке не означает, что устройство готово печатать.",
+      "purpose": "List configured printer profiles. A profile does not establish connectivity.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -35,7 +35,7 @@
     },
     {
       "name": "printer_status",
-      "purpose": "Честный статус одного принтера. Передача в очередь не означает, что лист или этикетка вышли.",
+      "purpose": "Read device and queue status. Queue acceptance does not prove paper output.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -69,7 +69,7 @@
     },
     {
       "name": "printer_capabilities",
-      "purpose": "Разрешённые размеры, скорость, плотность и сдвиг. Произвольные команды принтера недоступны.",
+      "purpose": "Read media and settings supported by a printer profile.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -103,7 +103,7 @@
     },
     {
       "name": "media_status",
-      "purpose": "Какой рулон записан на TE200. Это записанное состояние, не измерение зазора.",
+      "purpose": "Read the recorded roll. This does not measure the installed media.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -128,7 +128,7 @@
     },
     {
       "name": "media_set",
-      "purpose": "Записать рулон TE200 после сообщения владельца о физической замене. Допустимы 100x50 и 75x120. Это не показание датчика, не калибровка и не печать. Размер нового макета сам рулон не меняет. Повтор с тем же ключом не записывает состояние второй раз.",
+      "purpose": "Record a media change without feeding the printer.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -178,7 +178,7 @@
     },
     {
       "name": "consumables_status",
-      "purpose": "Что сервер реально знает о расходниках. Уровни картриджей и датчик ленты здесь не выдумываются.",
+      "purpose": "Read available consumable estimates.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -203,7 +203,7 @@
     },
     {
       "name": "templates_list",
-      "purpose": "Общие шаблоны студии. Пустые и демонстрационные лежат на полке archive.",
+      "purpose": "List label templates.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -238,7 +238,7 @@
     },
     {
       "name": "template_get",
-      "purpose": "Один общий шаблон целиком.",
+      "purpose": "Read one template by ID.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -270,7 +270,7 @@
     },
     {
       "name": "template_preview",
-      "purpose": "Точный PNG шаблона из серверного растра, не генеративная картинка.",
+      "purpose": "Render a template for review without printing.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -302,7 +302,7 @@
     },
     {
       "name": "template_create",
-      "purpose": "Сохранить новый общий шаблон.",
+      "purpose": "Save a new reusable template.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -343,7 +343,7 @@
     },
     {
       "name": "template_update",
-      "purpose": "Обновить общий шаблон. Нужна текущая версия.",
+      "purpose": "Modify a saved template.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -389,7 +389,7 @@
     },
     {
       "name": "label_create",
-      "purpose": "Создать черновик этикетки. Координаты, align, font, autofit и padding из lines применяются. Неизвестный параметр возвращает ошибку, а не молчаливый пропуск. layout с placement=center считает геометрию сервер. Не передавайте lines и layout вместе.",
+      "purpose": "Create a label draft for review.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -632,7 +632,7 @@
     },
     {
       "name": "label_layout",
-      "purpose": "Собрать этикетку по намерению: строки по центру безопасного поля, первая крупная роль primary, остальные secondary или body. Сервер сам считает координаты, ширину, высоту и подгоняет шрифт. Модель не вычисляет миллиметры.",
+      "purpose": "Lay out a label using server-side geometry.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -728,7 +728,7 @@
     },
     {
       "name": "label_update",
-      "purpose": "Изменить черновик. Операции: add_text, add_qr, add_barcode, add_logo, move (x_mm/y_mm абсолютные, dx_mm/dy_mm относительные, вместе на одной оси нельзя), style, center, align, distribute, autofit, resize, duplicate. Неизвестный параметр — ошибка. Старое разрешение на печать гасится.",
+      "purpose": "Edit a draft at its current revision. Preview again after editing.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -933,7 +933,7 @@
     },
     {
       "name": "label_preview",
-      "purpose": "Показать PNG именно того макета, который можно подготовить к печати.",
+      "purpose": "Render a label draft without sending a job.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -973,7 +973,7 @@
     },
     {
       "name": "label_validate",
-      "purpose": "Разделить правильность макета и готовность к физической печати. Пустой макет печатать нельзя.",
+      "purpose": "Check a label draft against layout constraints.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -1013,7 +1013,7 @@
     },
     {
       "name": "label_batch_prepare",
-      "purpose": "Подготовить несколько строк партии в файл задания. На принтер партия сама не уходит.",
+      "purpose": "Prepare labels for review without sending them.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -1078,7 +1078,7 @@
     },
     {
       "name": "document_search",
-      "purpose": "Поиск только по разрешённому каталогу. Если документов несколько, нужно выбрать id. Весь архив не открыт.",
+      "purpose": "Search the operator-configured document catalog.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -1125,7 +1125,7 @@
     },
     {
       "name": "document_get_metadata",
-      "purpose": "Метаданные одного разрешённого документа.",
+      "purpose": "Read document metadata and available hashes.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -1157,7 +1157,7 @@
     },
     {
       "name": "document_preview",
-      "purpose": "PNG одной страницы из каталога. Произвольный путь и произвольный URL не принимаются.",
+      "purpose": "Preview a page without submitting it.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -1194,7 +1194,7 @@
     },
     {
       "name": "document_prepare",
-      "purpose": "Подготовить выбранные страницы на Canon. Цветной режим возвращает предупреждение о неисправности и сам не печатает.",
+      "purpose": "Prepare a document page for human approval.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -1252,7 +1252,7 @@
     },
     {
       "name": "print_prepare",
-      "purpose": "Подготовить этикетку и вернуть PNG, хеш и ссылку подтверждения. На принтер ничего не отправляется.",
+      "purpose": "Prepare a label for one-time approval. Never infer consent from chat.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -1304,7 +1304,7 @@
     },
     {
       "name": "print_execute",
-      "purpose": "Исполнить уже подтверждённое человеком задание. confirmed=true, фраза и код из аргумента не являются согласием. Если клиент умеет elicitation, сервер показывает карточку в том же чате. Иначе остаётся резервная страница. Повтор не печатает второй раз.",
+      "purpose": "Execute a prepared job only after human approval. Check status before any retry.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -1337,7 +1337,7 @@
     },
     {
       "name": "print_status",
-      "purpose": "Статус задания. HTTP-успех и статус очереди не подтверждают выход бумаги.",
+      "purpose": "Read job status. Only a separate physical confirmation proves receipt.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -1369,7 +1369,7 @@
     },
     {
       "name": "print_cancel",
-      "purpose": "Отменить ещё не отправленное задание. Если данные уже могли уйти на устройство, повтор не создаётся.",
+      "purpose": "Cancel a pending job. Sent output cannot be recalled.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -1401,7 +1401,7 @@
     },
     {
       "name": "print_history",
-      "purpose": "Последние задания студии без содержимого документов.",
+      "purpose": "List recent jobs visible to this client.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,

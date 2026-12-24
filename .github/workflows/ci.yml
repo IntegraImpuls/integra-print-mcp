@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,46 +19,70 @@ jobs:
           sudo apt-get install -y poppler-utils qpdf
           python -m venv .venv
           .venv/bin/pip install -r requirements.txt
-      - name: Unit and protocol tests
+      - name: Unit, integration and file transport
         env:
           STUDIO_TRANSPORT: file
         run: |
-          unset STUDIO_LP || true
-          unset STUDIO_ENGINE || true
-          .venv/bin/python tests/test_media_set.py
-          .venv/bin/python tests/test_api.py
-          .venv/bin/python tests/test_render.py
-          .venv/bin/python tests/test_assistant.py
-          .venv/bin/python tests/test_protocol.py
-          .venv/bin/python tests/test_file_confirm.py
-          .venv/bin/python tests/test_surface.py
-          .venv/bin/python tests/test_pdfguard.py
-          .venv/bin/python tests/test_devices.py
-          .venv/bin/python tests/test_enhance01.py
-          .venv/bin/python tests/test_enhance02.py
-          .venv/bin/python tests/test_mcp_catalog.py
-          .venv/bin/python tests/test_product15.py
-          .venv/bin/python scripts/smoke_file_backend.py
-      - name: Secret pattern check
-        run: .venv/bin/python scripts/public_secret_scan.py
-      - name: Dependency audit
-        run: |
-          .venv/bin/pip install pip-audit
-          .venv/bin/pip-audit -r requirements.txt
-      - name: Doc links
-        run: .venv/bin/python scripts/check_doc_links.py
-  image:
-    runs-on: ubuntu-latest
+          .venv/bin/python -m compileall -q studio engine integra_print_mcp
+          for test in tests/test_*.py scripts/smoke_file_backend.py; do
+            .venv/bin/python "$test"
+          done
+      - run: .venv/bin/python scripts/check_ai_index.py
+      - run: .venv/bin/python scripts/check_doc_links.py
+  integrity:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Build file-transport image
-        run: docker build -f packaging/docker/Dockerfile -t integra-print:ci .
-      - name: Health inside the container
+      - run: python3 scripts/public_secret_scan.py
+      - run: |
+          git archive --format=tar HEAD > "$RUNNER_TEMP/package.tar"
+          tar tf "$RUNNER_TEMP/package.tar" > "$RUNNER_TEMP/contents"
+          if grep -E '(^|/)(\.DS_Store|\._[^/]*|\.env|auth\.json|[^/]*\.db)$' "$RUNNER_TEMP/contents"; then exit 1; fi
+          grep -q 'Apache License' LICENSE
+          test -s THIRD_PARTY_NOTICES.md
+          test -s NOTICE
+          python3 -m json.tool sbom.spdx.json >/dev/null
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install pip-audit
+      - run: pip-audit -r requirements.txt
+  native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fresh install, credentials, restart and persistence
         run: |
-          docker run --rm --network host \
-            -e STUDIO_TRANSPORT=file \
-            -e STUDIO_HOST=127.0.0.1 \
-            -e STUDIO_PORT=8088 \
-            -e STUDIO_DATA=/tmp/integra-print \
-            integra-print:ci \
-            python3 scripts/docker_health.py
+          sudo sh scripts/install-debian.sh --with-office
+          sudo test -s /etc/integra-print/initial-token
+          sudo sha256sum /etc/integra-print/auth.json > "$RUNNER_TEMP/auth.sha"
+          sudo chmod 600 /etc/integra-print/auth.json
+          sudo sh scripts/install-debian.sh --with-office
+          sudo sha256sum -c "$RUNNER_TEMP/auth.sha"
+          sudo -u integra-print test -r /etc/integra-print/auth.json
+          sudo systemctl restart integra-print-studio integra-print-mcp
+          curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:8088/health | jq -e '.ok and .physical_print == false'
+          sudo python3 scripts/check_endpoint.py
+          sudo -u integra-print env STUDIO_TRANSPORT=file /opt/integra-print/.venv/bin/python /opt/integra-print/scripts/smoke_file_backend.py
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run both services on loopback with ephemeral test credentials
+        run: |
+          export COMPOSE_PROJECT_NAME=integra-print-ci
+          export PRINT_MCP_TOKEN="$(openssl rand -hex 32)"
+          export PRINT_MCP_AUTH_FILE="$RUNNER_TEMP/auth.json"
+          digest=$(printf %s "$PRINT_MCP_TOKEN" | sha256sum | cut -d' ' -f1)
+          jq --arg hash "$digest" '.clients[0].sha256=$hash' examples/auth.json.example > "$PRINT_MCP_AUTH_FILE"
+          sudo chown 10001 "$PRINT_MCP_AUTH_FILE"
+          sudo chmod 400 "$PRINT_MCP_AUTH_FILE"
+          sh scripts/docker-compose-smoke.sh
+          docker compose -f packaging/docker/compose.yml exec -T mcp python3 scripts/smoke_file_backend.py
+          docker compose -f packaging/docker/compose.yml restart
+          sh scripts/docker-compose-smoke.sh

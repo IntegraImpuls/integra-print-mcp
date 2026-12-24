@@ -1,0 +1,22 @@
+# Integra Print MCP
+
+> Self-hosted print studio and MCP server for preparing labels and documents with an explicit human approval step before physical jobs.
+
+Canonical website: https://integraimpuls.github.io/integra-print-mcp/
+Russian page: https://integraimpuls.github.io/integra-print-mcp/ru/
+
+## Project and guides
+
+- [English quickstart and overview](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/README.md)
+- [Russian quickstart and overview](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/README.ru.md)
+- [Installation](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/installation.md)
+- [MCP client setup](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/mcp-clients.md)
+- [MCP tool reference](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/mcp-tools.md)
+- [Machine-readable tool catalog](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/mcp-tools.json)
+- [Compatibility matrix](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/compatibility.md)
+- [Security model](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/security/model.md)
+- [Confirmation flow](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/confirmation.md)
+- [Limitations](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/limitations.md)
+- [Backup](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/backup.md) · [Restore](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/restore.md)
+- [Troubleshooting](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/troubleshooting.md)
+- [Source repository](https://github.com/IntegraImpuls/integra-print-mcp)

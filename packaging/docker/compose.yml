@@ -1,6 +1,5 @@
-# File-transport stack. It does not mount USB devices and does not call a printer.
-# The image contains qpdf and Poppler. It does not install LibreOffice.
-# This file starts the studio only. Start the MCP process separately.
+# File-transport stack. Neither service receives a USB device or calls a printer.
+# Office conversion stays on the native host install; this image has no LibreOffice.
 services:
   studio:
     build:
@@ -10,9 +9,52 @@ services:
       STUDIO_TRANSPORT: file
       STUDIO_HOST: 0.0.0.0
       STUDIO_PORT: "8088"
-      STUDIO_DATA: /tmp/integra-print
-      # Docker's userland proxy is the TCP peer (a 172.16/12 bridge address).
-      # The published port stays on the host loopback. This does not allow LAN.
+      STUDIO_DATA: /var/lib/integra-print
+      # Docker's published-port proxy is the TCP peer. Host ports remain loopback-only.
       INTEGRA_PRINT_ALLOW: 172.16.0.0/12
     ports:
-      - "127.0.0.1:8088:8088"
+      - "127.0.0.1:${STUDIO_HOST_PORT:-8088}:8088"
+    volumes:
+      - integra-print-data:/var/lib/integra-print
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - >-
+          import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8088/health',timeout=3));
+          assert d.get('ok') is True and d.get('transport') == 'file' and d.get('physical_print') is False
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  mcp:
+    build:
+      context: ../..
+      dockerfile: packaging/docker/Dockerfile
+    command: ["python3", "-m", "integra_print_mcp.server"]
+    environment:
+      PRINT_MCP_BIND: 0.0.0.0
+      PRINT_MCP_PORT: "8092"
+      PRINT_MCP_AUTH: /run/integra-print/auth.json
+      STUDIO_TRANSPORT: file
+      STUDIO_DATA: /var/lib/integra-print
+      INTEGRA_PRINT_ALLOW: 172.16.0.0/12
+    ports:
+      - "127.0.0.1:${MCP_HOST_PORT:-8092}:8092"
+    volumes:
+      - integra-print-data:/var/lib/integra-print
+    secrets:
+      - source: mcp-auth
+        target: /run/integra-print/auth.json
+    depends_on:
+      studio:
+        condition: service_healthy
+
+volumes:
+  integra-print-data:
+
+secrets:
+  mcp-auth:
+    file: ${PRINT_MCP_AUTH_FILE:?Set PRINT_MCP_AUTH_FILE to an absolute path for auth.json}

@@ -1,0 +1,19 @@
+# Integra Print MCP
+
+> Self-hosted print studio and MCP server for preparing labels and documents with human approval before physical jobs.
+
+- [README](README.md): overview and local file-mode quickstart
+- [Русский README](README.ru.md): обзор и локальный запуск
+- [AI and agent documentation](docs/ai/README.md): curated project references and agent guidance
+- [Installation](docs/en/installation.md): service setup
+- [MCP tools](docs/en/mcp-tools.md): tool reference
+- [Tool catalog](docs/mcp-tools.json): machine-readable MCP tools
+- [Compatibility](docs/en/compatibility.md): verified, experimental, planned, and unsupported areas
+- [Security model](docs/security/model.md): authorization and trust boundaries
+- [Confirmation](docs/en/confirmation.md): one-time approval flow
+- [Limitations](docs/en/limitations.md): supported scope and constraints
+- [Troubleshooting](docs/en/troubleshooting.md): operational checks
+- [Backup](docs/en/backup.md) and [restore](docs/en/restore.md): data protection
+- [Architecture](docs/architecture/overview.md): component overview
+- [Support](SUPPORT.md): issue/report guidance
+- [Machine-readable tool index](docs/ai/index.json)

@@ -3,9 +3,9 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "integra-print-mcp-1.5.0",
-  "documentNamespace": "https://example.com/integra-print-mcp/1.5.0",
+  "documentNamespace": "https://github.com/IntegraImpuls/integra-print-mcp/spdx/e5ecb5f5-9f8d-4240-8807-8fa1f09bd4ba",
   "creationInfo": {
-    "created": "2026-12-25T00:40:00Z",
+    "created": "2026-12-24T22:36:05Z",
     "creators": [
       "Tool: integra-print-mcp-release"
     ]
@@ -22,85 +22,221 @@
       "copyrightText": "Copyright 2026 Integra Impuls"
     },
     {
-      "SPDXID": "SPDXRef-Flask",
-      "name": "Flask",
-      "versionInfo": "3.1.3",
-      "downloadLocation": "https://pypi.org/project/Flask/",
+      "SPDXID": "SPDXRef-blinker",
+      "name": "blinker",
+      "versionInfo": "1.9.0",
+      "downloadLocation": "https://pypi.org/project/blinker/1.9.0/",
       "filesAnalyzed": false,
       "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "NOASSERTION",
       "copyrightText": "NOASSERTION"
     },
     {
-      "SPDXID": "SPDXRef-Werkzeug",
-      "name": "Werkzeug",
-      "versionInfo": "3.1.9",
-      "downloadLocation": "https://pypi.org/project/Werkzeug/",
+      "SPDXID": "SPDXRef-click",
+      "name": "click",
+      "versionInfo": "8.5.1",
+      "downloadLocation": "https://pypi.org/project/click/8.5.1/",
       "filesAnalyzed": false,
       "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-et-xmlfile",
+      "name": "et-xmlfile",
+      "versionInfo": "2.0.0",
+      "downloadLocation": "https://pypi.org/project/et-xmlfile/2.0.0/",
+      "filesAnalyzed": false,
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-Flask",
+      "name": "Flask",
+      "versionInfo": "3.1.3",
+      "downloadLocation": "https://pypi.org/project/Flask/3.1.3/",
+      "filesAnalyzed": false,
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-itsdangerous",
+      "name": "itsdangerous",
+      "versionInfo": "2.2.0",
+      "downloadLocation": "https://pypi.org/project/itsdangerous/2.2.0/",
+      "filesAnalyzed": false,
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "NOASSERTION",
       "copyrightText": "NOASSERTION"
     },
     {
       "SPDXID": "SPDXRef-Jinja2",
       "name": "Jinja2",
       "versionInfo": "3.1.6",
-      "downloadLocation": "https://pypi.org/project/Jinja2/",
-      "filesAnalyzed": false,
-      "licenseDeclared": "BSD",
-      "copyrightText": "NOASSERTION"
-    },
-    {
-      "SPDXID": "SPDXRef-Pillow",
-      "name": "Pillow",
-      "versionInfo": "13.0.0",
-      "downloadLocation": "https://pypi.org/project/pillow/",
-      "filesAnalyzed": false,
-      "licenseDeclared": "MIT-CMU",
-      "copyrightText": "NOASSERTION"
-    },
-    {
-      "SPDXID": "SPDXRef-qrcode",
-      "name": "qrcode",
-      "versionInfo": "8.3.1",
-      "downloadLocation": "https://pypi.org/project/qrcode/",
+      "downloadLocation": "https://pypi.org/project/Jinja2/3.1.6/",
       "filesAnalyzed": false,
       "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "NOASSERTION",
       "copyrightText": "NOASSERTION"
     },
     {
-      "SPDXID": "SPDXRef-python-barcode",
-      "name": "python-barcode",
-      "versionInfo": "0.16.1",
-      "downloadLocation": "https://pypi.org/project/python-barcode/",
-      "filesAnalyzed": false,
-      "licenseDeclared": "MIT",
-      "copyrightText": "NOASSERTION"
-    },
-    {
-      "SPDXID": "SPDXRef-segno",
-      "name": "segno",
-      "versionInfo": "1.6.6",
-      "downloadLocation": "https://pypi.org/project/segno/",
+      "SPDXID": "SPDXRef-MarkupSafe",
+      "name": "MarkupSafe",
+      "versionInfo": "3.0.4",
+      "downloadLocation": "https://pypi.org/project/MarkupSafe/3.0.4/",
       "filesAnalyzed": false,
       "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "NOASSERTION",
       "copyrightText": "NOASSERTION"
     },
     {
       "SPDXID": "SPDXRef-openpyxl",
       "name": "openpyxl",
       "versionInfo": "3.1.5",
-      "downloadLocation": "https://pypi.org/project/openpyxl/",
+      "downloadLocation": "https://pypi.org/project/openpyxl/3.1.5/",
       "filesAnalyzed": false,
       "licenseDeclared": "MIT",
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-pillow",
+      "name": "pillow",
+      "versionInfo": "13.0.0",
+      "downloadLocation": "https://pypi.org/project/pillow/13.0.0/",
+      "filesAnalyzed": false,
+      "licenseDeclared": "MIT-CMU",
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-python-barcode",
+      "name": "python-barcode",
+      "versionInfo": "0.16.1",
+      "downloadLocation": "https://pypi.org/project/python-barcode/0.16.1/",
+      "filesAnalyzed": false,
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-qrcode",
+      "name": "qrcode",
+      "versionInfo": "8.3.1",
+      "downloadLocation": "https://pypi.org/project/qrcode/8.3.1/",
+      "filesAnalyzed": false,
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-segno",
+      "name": "segno",
+      "versionInfo": "1.6.6",
+      "downloadLocation": "https://pypi.org/project/segno/1.6.6/",
+      "filesAnalyzed": false,
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-Werkzeug",
+      "name": "Werkzeug",
+      "versionInfo": "3.1.9",
+      "downloadLocation": "https://pypi.org/project/Werkzeug/3.1.9/",
+      "filesAnalyzed": false,
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "NOASSERTION",
       "copyrightText": "NOASSERTION"
     },
     {
       "SPDXID": "SPDXRef-zxing-cpp",
       "name": "zxing-cpp",
       "versionInfo": "3.2.2",
-      "downloadLocation": "https://pypi.org/project/zxing-cpp/",
+      "downloadLocation": "https://pypi.org/project/zxing-cpp/3.2.2/",
       "filesAnalyzed": false,
       "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "NOASSERTION",
       "copyrightText": "NOASSERTION"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-integra-print-mcp"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-integra-print-mcp",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-blinker"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-integra-print-mcp",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-click"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-integra-print-mcp",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-et-xmlfile"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-integra-print-mcp",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Flask"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-integra-print-mcp",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-itsdangerous"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-integra-print-mcp",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Jinja2"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-integra-print-mcp",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-MarkupSafe"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-integra-print-mcp",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-openpyxl"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-integra-print-mcp",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-pillow"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-integra-print-mcp",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-python-barcode"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-integra-print-mcp",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-qrcode"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-integra-print-mcp",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-segno"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-integra-print-mcp",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Werkzeug"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-integra-print-mcp",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-zxing-cpp"
     }
   ]
 }
