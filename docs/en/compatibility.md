@@ -6,7 +6,7 @@ Status words in this file are only VERIFIED, EXPERIMENTAL, PLANNED or UNSUPPORTE
 |---|---|---|
 | File backend (`STUDIO_TRANSPORT=file`) | VERIFIED | Covered by the tests in this tree, including batch, import, consent refresh and physical acceptance. No printer is called. |
 | MCP HTTP, 39 tools, version 1.4.1 | VERIFIED | Protocol tests against the file backend. |
-| `pdfguard` structural filter | VERIFIED | In-tree module. No new PDF library. |
+| `pdfguard` structural filter | VERIFIED | In-tree tests cover the known structural cases, including an object hidden in a declared stream. No third-party PDF parser and no penetration test. |
 | PDF preview via `pdftoppm` | VERIFIED | When `pdftoppm` is installed. The render-timeout test skips only if it is missing. |
 | Linux GitHub CI | EXPERIMENTAL | The workflow is in the tree. This candidate was not pushed, so GitHub has not run it. The dependency-audit step runs `pip-audit` and does not skip. On the Python 3.10 proof install it fails on Pillow 12.3.0. On Python 3.12, which the workflow selects, it resolves Pillow 13.0.0 and still fails on CVE-2026-137940, which has no published fix. |
 | CUPS | EXPERIMENTAL | Not called by the file-backend tests. |

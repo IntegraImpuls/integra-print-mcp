@@ -14,7 +14,6 @@ MAX_OBJECTS = 8000
 MAX_STREAMS = 2000
 MAX_OBJSTM = 2_000_000
 MAX_NAME = 1024
-# Imported PDF bytes. The MCP HTTP body is larger so base64 of this size can arrive.
 MAX_PDF_BYTES = 8 * 1024 * 1024
 
 DANGEROUS = {
@@ -38,7 +37,8 @@ DANGEROUS_FOLDED = {name.casefold() for name in DANGEROUS}
 _WS = b"\x00\t\n\x0c\r "
 _DELIM = _WS + b"()<>[]{}/%"
 _OBJ = re.compile(rb"\d+\s+\d+\s+obj\b")
-_HIDDEN_OBJ = re.compile(rb"(?:^|[\r\n])[ \t]*\d+[ \t]+\d+[ \t]+obj\b")
+_PDF_WS = b"\x00\t\n\x0c\r "
+_PDF_DELIM = _PDF_WS + b"()<>[]{}/%"
 
 
 class PdfGateError(Exception):
@@ -146,26 +146,86 @@ def _find_keyword(blob: bytes, start: int, word: bytes) -> int:
         pos = at + 1
 
 
+def _skip_pdf_gap(blob: bytes, pos: int, end: int) -> int:
+    """PDF whitespace, including NUL and form-feed, plus % comments."""
+    while pos < end:
+        byte = blob[pos]
+        if byte in _PDF_WS:
+            pos += 1
+            continue
+        if byte != 0x25:
+            break
+        pos += 1
+        while pos < end and blob[pos] not in b"\n\r":
+            pos += 1
+    return pos
+
+
+def _pdf_int(blob: bytes, pos: int, end: int) -> int | None:
+    if pos >= end or not 48 <= blob[pos] <= 57:
+        return None
+    stop = pos + 1
+    while stop < end and stop - pos < 40 and 48 <= blob[stop] <= 57:
+        stop += 1
+    return stop
+
+
+def _keyword_at(blob: bytes, pos: int, end: int, word: bytes) -> bool:
+    stop = pos + len(word)
+    if stop > end or blob[pos:stop] != word:
+        return False
+    if stop < end and blob[stop] not in _PDF_DELIM:
+        return False
+    return True
+
+
+def _find_pdf_keyword(blob: bytes, start: int, end: int, word: bytes) -> int:
+    pos = start
+    while pos < end:
+        at = blob.find(word, pos, end)
+        if at < 0:
+            return -1
+        prev_ok = at == start or blob[at - 1] in _PDF_DELIM
+        if prev_ok and _keyword_at(blob, at, end, word):
+            return at
+        pos = at + 1
+    return -1
+
+
 def _hidden_object(blob: bytes, data_at: int, data_end: int) -> bool:
     """A declared stream must not contain another object.
 
-    The old check looked only 15 bytes past an inner endstream. A longer gap,
-    or an object with no inner endstream, stayed inside the skipped span.
+    The header may sit mid-line, after NUL or form-feed, or with a % comment
+    between the object number, the generation and obj. A line-start regex
+    left those objects inside the skipped span.
     """
     pos = data_at
     while pos < data_end:
-        at = _find_keyword(blob, pos, b"endstream")
-        if at < 0 or at >= data_end:
+        at = _find_pdf_keyword(blob, pos, data_end, b"endstream")
+        if at < 0:
             break
-        endobj = _find_keyword(blob, at + 9, b"endobj")
-        if 0 <= endobj < data_end:
+        if _find_pdf_keyword(blob, at + 9, data_end, b"endobj") >= 0:
             return True
         pos = at + 9
-    match = _HIDDEN_OBJ.search(blob, data_at, data_end)
-    if not match:
-        return False
-    endobj = _find_keyword(blob, match.end(), b"endobj")
-    return 0 <= endobj < data_end
+    pos = data_at
+    while pos < data_end:
+        if 48 <= blob[pos] <= 57 and (pos == data_at or blob[pos - 1] not in b"0123456789"):
+            after_num = _pdf_int(blob, pos, data_end)
+            if after_num is not None:
+                gap = _skip_pdf_gap(blob, after_num, data_end)
+                after_gen = _pdf_int(blob, gap, data_end) if gap > after_num else None
+                if after_gen is not None:
+                    word = _skip_pdf_gap(blob, after_gen, data_end)
+                    if word > after_gen and _keyword_at(blob, word, data_end, b"obj"):
+                        if _find_pdf_keyword(blob, word + 3, data_end, b"endobj") >= 0:
+                            return True
+                        # endobj may sit after this stream's endstream. The dictionary
+                        # is still inside the skipped span, so a later name scan misses it.
+                        brace = _skip_pdf_gap(blob, word + 3, data_end)
+                        if blob[brace:brace + 2] == b"<<":
+                            return True
+        pos += 1
+    return False
 
 
 def _stream_facts(dictionary: bytes, blob: bytes) -> tuple[bool, list[str], int | None, bool]:

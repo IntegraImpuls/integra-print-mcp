@@ -6,7 +6,7 @@
 
 - 39 MCP tools. The new English tools are document import and create, batch prepare and execute, consent refresh, and physical acceptance.
 - The server computes layout. `print_execute` does not print twice. `print_physical_confirm` only returns a page URL and never sets `owner_verified`.
-- PDF bytes are checked by the in-tree `pdfguard` module. The PDF cap is 8 MiB. The MCP HTTP body cap is 12000000 bytes so that base64 can arrive. No new PDF library was added.
+- PDF bytes are checked by the in-tree `pdfguard` module. The PDF cap is 8 MiB. The MCP HTTP body cap is 12000000 bytes so that base64 can arrive. No new PDF library was added. A declared stream that contains another object header is rejected, including a dictionary whose `endobj` sits after `endstream`. Text drawn inside an ordinary content stream is not treated as an action. This is not a full PDF parser.
 - Caller imports stay `synthetic=true`, which is the catalog-visibility flag, and add `source=client_bytes`.
 - File transport is VERIFIED by the tests in this tree. CUPS, USB, network printers and TSPL stay EXPERIMENTAL. Linux GitHub CI is EXPERIMENTAL until a public workflow run exists. Google Drive, ChatGPT, voice and other clouds were not tested here.
 - `pip-audit -r requirements.txt` fails closed. The Python 3.10 proof environment has Pillow 12.3.0. Python 3.12 resolves Pillow 13.0.0, and CVE-2026-137940 still has no published fix. The workflow does not skip that result.

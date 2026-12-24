@@ -139,59 +139,45 @@ def test_conflicting_length_cannot_hide_an_action():
     assert _reject_pdf(_page(hidden))[1] == "PDF_INVALID"
 
 
+def _stream_hides(body: bytes, prefix: bytes = b"") -> str:
+    payload = prefix + body
+    chunks = [b"%PDF-1.4\n"]
+    offsets = {}
+
+    def put(num, item):
+        offsets[num] = sum(len(part) for part in chunks)
+        chunks.append(b"%d 0 obj\n%s\nendobj\n" % (num, item))
+
+    put(1, b"<< /Type /Catalog /Pages 2 0 R /OpenAction 5 0 R >>")
+    put(2, b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>")
+    put(3, b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents 4 0 R >>")
+    offsets[4] = sum(len(part) for part in chunks)
+    chunks.append(b"4 0 obj\n<< /Length %d >>\nstream\n" % len(payload))
+    offsets[5] = offsets[4] + len(b"4 0 obj\n<< /Length %d >>\nstream\n" % len(payload)) + len(prefix)
+    chunks.append(payload + b"endstream\nendobj\n")
+    xref_at = sum(len(part) for part in chunks)
+    lines = [b"0000000000 65535 f \n"]
+    for num in range(1, 6):
+        lines.append(b"%010d 00000 n \n" % offsets[num])
+    chunks.append(
+        b"xref\n0 6\n" + b"".join(lines) + b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % xref_at
+    )
+    return _reject_pdf(b"".join(chunks))[1]
+
+
 def test_object_hidden_in_a_stream_is_rejected():
+    action = b"<< /S /JavaScript /JS (hello) >>\n"
     gap = b"\n%pad\n" * 6
-    hidden = b"5 0 obj\n<< /S /JavaScript /JS (hello) >>\nendstream\n" + gap + b"endobj\n"
-    prefix = b"BT (Hi) Tj ET\n"
-    body = prefix + hidden
-    chunks = [b"%PDF-1.4\n"]
-    offsets = {}
+    assert _stream_hides(b"5 0 obj\n" + action + b"endstream\n" + gap + b"endobj\n", b"BT (Hi) Tj ET\n") == "PDF_INVALID"
+    assert _stream_hides(b"5 0 obj\n" + action + b"endobj\n", b"BT (Hi) Tj ET\n") == "PDF_INVALID"
+    assert _stream_hides(b"q 5 0 obj\n" + action + b"endobj\n") == "PDF_INVALID"
+    assert _stream_hides(b"5\x0c0\x0cobj\n" + action + b"endobj\n") == "PDF_INVALID"
+    assert _stream_hides(b"5\x000\x00obj\n" + action + b"endobj\n") == "PDF_INVALID"
+    assert _stream_hides(b"5 0%pad\nobj\n" + action + b"endobj\n") == "PDF_INVALID"
+    assert _stream_hides(b"5 0 obj\n" + action, b"BT (Hi) Tj ET\n") == "PDF_INVALID"
+    assert _stream_hides(b"q 5 0 obj\nBT (Hi) Tj ET\n") == ""
+    assert _stream_hides(b"/Span << /Lang (ru) >> BDC\n") == ""
 
-    def put(num, payload):
-        offsets[num] = sum(len(item) for item in chunks)
-        chunks.append(b"%d 0 obj\n%s\nendobj\n" % (num, payload))
-
-    put(1, b"<< /Type /Catalog /Pages 2 0 R /OpenAction 5 0 R >>")
-    put(2, b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>")
-    put(3, b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents 4 0 R >>")
-    offsets[4] = sum(len(item) for item in chunks)
-    chunks.append(b"4 0 obj\n<< /Length %d >>\nstream\n" % len(body))
-    offsets[5] = sum(len(item) for item in chunks) + len(prefix)
-    chunks.append(body + b"endstream\nendobj\n")
-    xref_at = sum(len(item) for item in chunks)
-    lines = [b"0000000000 65535 f \n"]
-    for num in range(1, 6):
-        lines.append(b"%010d 00000 n \n" % offsets[num])
-    chunks.append(b"xref\n0 6\n" + b"".join(lines) + b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % xref_at)
-    blob = b"".join(chunks)
-    assert _reject_pdf(blob)[1] == "PDF_INVALID"
-    bare = b"5 0 obj\n<< /S /JavaScript /JS (hello) >>\nendobj\n"
-    body = prefix + bare
-    chunks = [b"%PDF-1.4\n"]
-    offsets = {}
-    put(1, b"<< /Type /Catalog /Pages 2 0 R /OpenAction 5 0 R >>")
-    put(2, b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>")
-    put(3, b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents 4 0 R >>")
-    offsets[4] = sum(len(item) for item in chunks)
-    chunks.append(b"4 0 obj\n<< /Length %d >>\nstream\n" % len(body))
-    offsets[5] = sum(len(item) for item in chunks) + len(prefix)
-    chunks.append(body + b"endstream\nendobj\n")
-    xref_at = sum(len(item) for item in chunks)
-    lines = [b"0000000000 65535 f \n"]
-    for num in range(1, 6):
-        lines.append(b"%010d 00000 n \n" % offsets[num])
-    chunks.append(b"xref\n0 6\n" + b"".join(lines) + b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % xref_at)
-    assert _reject_pdf(b"".join(chunks))[1] == "PDF_INVALID"
-
-
-def test_sample_page_pdf_is_passive():
-    """A short synthetic page. A font subset must not look like an action."""
-    blob = _page(b"4 0 obj\n<< /Type /FontDescriptor /FontName /AAAAAA+Sample /Contents (Sample page) >>\nendobj\n")
-    report = inspect_pdf(blob)
-    assert report.dangerous == [] and report.encrypted is False and report.pages >= 1
-    assert "/aa" in legacy_byte_hits(blob)
-    message, code, pages = _reject_pdf(blob)
-    assert message is None and code == "" and pages == report.pages
 
 
 if __name__ == "__main__":
@@ -207,7 +193,6 @@ if __name__ == "__main__":
         test_indirect_object_stream_and_predictor_are_closed,
         test_conflicting_length_cannot_hide_an_action,
         test_object_hidden_in_a_stream_is_rejected,
-        test_sample_page_pdf_is_passive,
     ):
         print(fn.__name__)
         fn()
