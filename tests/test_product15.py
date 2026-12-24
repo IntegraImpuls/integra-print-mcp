@@ -127,27 +127,43 @@ def test_office_name_is_not_an_argument_and_zip_paths_are_refused():
         archive.writestr("word/document.xml", "<p/>")
     seen = {}
     real_which = officeconv.shutil.which
-    real_run = officeconv.subprocess.run
+    real_popen = officeconv.subprocess.Popen
 
     def fake_which(name: str):
-        return "/usr/bin/soffice" if name == "soffice" else None
-
-    def fake_run(argv, **_kwargs):
-        seen["argv"] = list(argv)
-        out = Path(argv[argv.index("--outdir") + 1])
-        (out / "document.pdf").write_bytes(b"%PDF-1.4\n%\n")
+        if name == "soffice":
+            return "/usr/bin/soffice"
+        if name == "unshare":
+            return "/usr/bin/unshare"
         return None
 
+    class FakeProc:
+        def __init__(self, argv, **_kwargs):
+            seen["argv"] = list(argv)
+            out = Path(argv[argv.index("--outdir") + 1])
+            (out / "document.pdf").write_bytes(b"%PDF-1.4\n%\n")
+
+        def communicate(self, timeout=None):
+            return b"", b""
+
     officeconv.shutil.which = fake_which
-    officeconv.subprocess.run = fake_run
+    officeconv.subprocess.Popen = FakeProc
     try:
         converted = officeconv.execute_office(good.getvalue(), "docx", "-env:EVIL")
     finally:
         officeconv.shutil.which = real_which
-        officeconv.subprocess.run = real_run
-    assert converted["ok"] is True and converted["network_isolated"] is False
+        officeconv.subprocess.Popen = real_popen
+    assert converted["ok"] is True and converted["network_isolated"] is True
+    assert seen["argv"][0].endswith("unshare") and "--net" in seen["argv"]
     assert seen["argv"][-1] == "document.docx"
     assert all("EVIL" not in str(part) for part in seen["argv"])
+    officeconv.shutil.which = lambda name: "/usr/bin/soffice" if name == "soffice" else None
+    officeconv.subprocess.Popen = lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("soffice started"))
+    try:
+        blocked = officeconv.execute_office(good.getvalue(), "docx", "note.docx")
+    finally:
+        officeconv.shutil.which = real_which
+        officeconv.subprocess.Popen = real_popen
+    assert blocked["ok"] is False and blocked["code"] == "CONVERSION_UNAVAILABLE" and blocked["executed"] is False
 
 
 def test_confirm_page_has_english():

@@ -21,7 +21,8 @@ fi
 if ! id integra-print >/dev/null 2>&1; then
   useradd --system --create-home --home-dir /var/lib/integra-print --shell /usr/sbin/nologin integra-print
 fi
-install -d -o integra-print -g integra-print -m 0750 /var/lib/integra-print /etc/integra-print
+install -d -o integra-print -g integra-print -m 0750 /var/lib/integra-print
+install -d -o root -g integra-print -m 0750 /etc/integra-print
 if [ "$ROOT" != "/opt/integra-print" ]; then
   mkdir -p /opt/integra-print
   cp -a "$ROOT"/. /opt/integra-print/

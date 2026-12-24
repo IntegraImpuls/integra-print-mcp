@@ -10,8 +10,10 @@ from __future__ import annotations
 import io
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
+import threading
 import zipfile
 from pathlib import Path
 
@@ -20,6 +22,7 @@ from studio.convert import MACRO_LOCKDOWN_XCU, _OFFICE_SUFFIX
 TIMEOUT_SECONDS = 45
 MAX_PDF_BYTES = 8 * 1024 * 1024
 MAX_UNCOMPRESSED = 32 * 1024 * 1024
+_OFFICE_LOCK = threading.Lock()
 
 
 def execute_office(blob: bytes, kind: str, display_name: str = "") -> dict:
@@ -30,13 +33,16 @@ def execute_office(blob: bytes, kind: str, display_name: str = "") -> dict:
     if not _zip_is_bounded(blob):
         return _fail("INVALID_OFFICE", "Office archive is not a bounded zip. It was not opened.")
     soffice = shutil.which("soffice")
-    if not soffice:
-        return _fail("CONVERSION_UNAVAILABLE", "LibreOffice soffice is not installed.")
+    unshare = shutil.which("unshare")
+    if not soffice or not unshare:
+        return _fail("CONVERSION_UNAVAILABLE", "LibreOffice conversion needs soffice and unshare. Neither ran.")
     leaf = "document" + suffix
     try:
-        pdf = _run(soffice, blob, leaf)
+        pdf = _run(unshare, soffice, blob, leaf)
     except subprocess.TimeoutExpired:
         return _fail("CONVERSION_TIMEOUT", "LibreOffice exceeded the time limit. Nothing was printed.")
+    except _Busy:
+        return _fail("CONVERSION_BUSY", "Another conversion is still running.")
     except OSError as exc:
         return _fail("CONVERSION_FAILED", "LibreOffice did not start: " + str(exc)[:160])
     if not pdf.startswith(b"%PDF-") or len(pdf) > MAX_PDF_BYTES:
@@ -48,11 +54,35 @@ def execute_office(blob: bytes, kind: str, display_name: str = "") -> dict:
         "executed": True,
         "executes_macros": False,
         "fetches_urls": False,
-        "network_isolated": False,
+        "network_isolated": True,
     }
 
 
-def _run(soffice: str, blob: bytes, leaf: str) -> bytes:
+class _Busy(Exception):
+    pass
+
+
+def _kill_group(proc: subprocess.Popen) -> None:
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        return
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+
+def _run(unshare: str, soffice: str, blob: bytes, leaf: str) -> bytes:
+    if not _OFFICE_LOCK.acquire(blocking=False):
+        raise _Busy()
+    try:
+        return _convert(unshare, soffice, blob, leaf)
+    finally:
+        _OFFICE_LOCK.release()
+
+
+def _convert(unshare: str, soffice: str, blob: bytes, leaf: str) -> bytes:
     with tempfile.TemporaryDirectory(prefix="integra-convert-") as raw:
         root = Path(raw)
         os.chmod(root, 0o700)
@@ -77,8 +107,13 @@ def _run(soffice: str, blob: bytes, leaf: str) -> bytes:
             "SAL_DISABLE_OPENCL": "1",
         }
         profile_uri = (root / "profile").as_uri()
-        subprocess.run(
+        proc = subprocess.Popen(
             [
+                unshare,
+                "--user",
+                "--net",
+                "--map-root-user",
+                "--",
                 soffice,
                 "--headless",
                 "--norestore",
@@ -96,11 +131,15 @@ def _run(soffice: str, blob: bytes, leaf: str) -> bytes:
             ],
             cwd=str(incoming),
             env=env,
-            timeout=TIMEOUT_SECONDS,
-            check=False,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             start_new_session=True,
         )
+        try:
+            proc.communicate(timeout=TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            _kill_group(proc)
+            raise
         produced = list(outgoing.glob("*.pdf"))
         if len(produced) != 1:
             return b""

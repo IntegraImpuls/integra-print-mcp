@@ -28,8 +28,9 @@ ISOLATED_OUT = "/var/lib/integra-convert/out"
 
 PROFILE_NOTE = (
     "Seed registrymodifications.xcu under the isolated UserInstallation "
-    "as user soffice-convert before conversion. Do not run soffice as the "
-    "caller, do not enable macros, and do not attach a network namespace."
+    "before conversion. Do not run soffice on the host network. "
+    "The product path uses unshare --user --net. The systemd-run argv sets "
+    "PrivateNetwork=yes. Do not drop either control."
 )
 
 # Read by LibreOffice from the isolated profile. Not fetched. Level 3 is

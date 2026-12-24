@@ -984,11 +984,6 @@ def document_prepare(data: Path, args: dict) -> dict:
     raw_io = io.BytesIO()
     image.save(raw_io, format="PNG")
     raw = raw_io.getvalue()
-    digest = hashlib.sha256(raw).hexdigest()
-    job_id = uuid.uuid4().hex
-    spool = data / "spool"
-    spool.mkdir(parents=True, exist_ok=True)
-    (spool / f"{job_id}.png").write_bytes(raw)
     warnings = []
     if args.get("color"):
         if printer == "canon-mp495":
@@ -997,6 +992,21 @@ def document_prepare(data: Path, args: dict) -> dict:
             warnings.append("Цвет для этого принтера не подтверждён и не включается.")
     if chosen.get("compatibility") != "sample":
         warnings.append("Профиль задан оператором. Физическая передача в его очередь не подтверждена.")
+        return _ok(
+            status="PREVIEW_ONLY",
+            printer=printer,
+            compatibility="operator-configured",
+            sent=False,
+            paper_out_confirmed=False,
+            png_base64=__import__("base64").b64encode(raw).decode(),
+            warnings=warnings,
+            note="Профиль не копирует образец. Разрешение на печать не создаётся, пока транспорт этого устройства не проверен отдельно.",
+        )
+    digest = hashlib.sha256(raw).hexdigest()
+    job_id = uuid.uuid4().hex
+    spool = data / "spool"
+    spool.mkdir(parents=True, exist_ok=True)
+    (spool / f"{job_id}.png").write_bytes(raw)
     code = secrets.token_hex(4)
     with connect(data) as conn:
         conn.execute(

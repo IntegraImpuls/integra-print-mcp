@@ -1015,8 +1015,20 @@ def document_import(data: Path, args: dict) -> dict:
     pages = decision.pages
 
     def _drop_import_blobs() -> None:
-        blob_path.unlink(missing_ok=True)
-        if print_path != blob_path:
+        with connect(data) as conn:
+            used_original = conn.execute(
+                "SELECT id FROM imported_docs WHERE sha256=? OR print_sha256=?",
+                (digest, digest),
+            ).fetchone()
+            used_print = None
+            if print_sha != digest:
+                used_print = conn.execute(
+                    "SELECT id FROM imported_docs WHERE sha256=? OR print_sha256=?",
+                    (print_sha, print_sha),
+                ).fetchone()
+        if used_original is None:
+            blob_path.unlink(missing_ok=True)
+        if print_path != blob_path and used_print is None:
             print_path.unlink(missing_ok=True)
 
     tool = shutil.which("pdftoppm")
