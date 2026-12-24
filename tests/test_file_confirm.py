@@ -117,7 +117,7 @@ def main():
             "jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": "2025-06-18", "capabilities": {"elicitation": {}}, "clientInfo": {"name": "filecheck", "version": "0"}},
         }, secret)
-        assert hello["result"]["serverInfo"]["version"] == "1.4.1"
+        assert hello["result"]["serverInfo"]["version"] == "1.5.0"
         assert "owner_verified" in hello["result"]["instructions"]
         assert "print_physical_confirm" in hello["result"]["instructions"]
         assert session

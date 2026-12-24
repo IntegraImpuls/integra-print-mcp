@@ -16,7 +16,7 @@ jobs:
       - name: Install
         run: |
           sudo apt-get update
-          sudo apt-get install -y poppler-utils
+          sudo apt-get install -y poppler-utils qpdf
           python -m venv .venv
           .venv/bin/pip install -r requirements.txt
       - name: Unit and protocol tests
@@ -33,9 +33,11 @@ jobs:
           .venv/bin/python tests/test_file_confirm.py
           .venv/bin/python tests/test_surface.py
           .venv/bin/python tests/test_pdfguard.py
+          .venv/bin/python tests/test_devices.py
           .venv/bin/python tests/test_enhance01.py
           .venv/bin/python tests/test_enhance02.py
           .venv/bin/python tests/test_mcp_catalog.py
+          .venv/bin/python tests/test_product15.py
           .venv/bin/python scripts/smoke_file_backend.py
       - name: Secret pattern check
         run: .venv/bin/python scripts/public_secret_scan.py

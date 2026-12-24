@@ -60,7 +60,11 @@ def tool_schema() -> list[dict]:
         return {"type": "object", "additionalProperties": False, "properties": props, "required": required}
 
     text = {"type": "string", "description": "Короткий текст на этикетке."}
-    printer = {"type": "string", "enum": ["tsc-te200", "canon-mp495"], "description": "tsc-te200 для этикеток, canon-mp495 для листов."}
+    printer = {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,40}$",
+        "description": "Идентификатор из printers_list. В комплекте есть образцы tsc-te200 и canon-mp495. Другие принтеры задаёт оператор в printers.json.",
+    }
     draft = {"type": "string", "description": "Идентификатор черновика, который вернул label_create."}
     revision = {"type": "integer", "minimum": 1, "description": "Текущая версия черновика. После правки она меняется."}
     idem = {"type": "string", "maxLength": 80, "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."}
@@ -107,7 +111,7 @@ def tool_schema() -> list[dict]:
         },
     }
     return [
-        _tool("printers_list", "Настроенные принтеры: TSC TE200 и Canon PIXMA MP495. Список не означает, что устройство готово печатать.", obj(common, []), True),
+        _tool("printers_list", "Принтеры из комплекта и из printers.json. Запись в списке не означает, что устройство готово печатать.", obj(common, []), True),
         _tool("printer_status", "Честный статус одного принтера. Передача в очередь не означает, что лист или этикетка вышли.", obj({"printer": printer, **common}, ["printer"]), True),
         _tool("printer_capabilities", "Разрешённые размеры, скорость, плотность и сдвиг. Произвольные команды принтера недоступны.", obj({"printer": printer, **common}, ["printer"]), True),
         _tool("media_status", "Какой рулон записан на TE200. Это записанное состояние, не измерение зазора.", obj(common, []), True),
@@ -230,13 +234,25 @@ def tool_schema() -> list[dict]:
         _tool("print_history", "Последние задания студии без содержимого документов.", obj(common, []), True),
         _tool(
             "document_import",
-            "Import a PDF the client already holds, as pdf_base64. The server inspects PDF objects, not raw substrings. A normal font and a link are allowed. JavaScript, program launch and embedded files are rejected. sha256 is the original file. print_sha256 is the bytes that would be printed. The server does not open a URL. Color is not used. The catalog row stays synthetic=true so the caller's import remains visible, and source is client_bytes.",
-            obj({"pdf_base64": {"type": "string"}, "title": text, "mime": {"type": "string", "enum": ["application/pdf"]}, **common}, ["pdf_base64"]),
+            "Import bytes the client already holds. One shot uses pdf_base64 or content_base64. A large file uses chunk_id, chunk_index, chunk_count and chunk_base64, at most 8 parts and 8 MiB. PDF, text, Markdown, HTML, PNG, JPEG, TIFF and office files are accepted. Office files become PDF only through local LibreOffice with macros disabled. The server does not open a URL or sign in to a cloud drive. JavaScript and embedded files in a PDF are rejected. sha256 is the original bytes. print_sha256 is the bytes that would be printed. source is client_bytes.",
+            obj({
+                "pdf_base64": {"type": "string"},
+                "content_base64": {"type": "string"},
+                "display_name": {"type": "string", "maxLength": 80},
+                "media_type": {"type": "string", "maxLength": 120},
+                "mime": {"type": "string", "maxLength": 120},
+                "chunk_id": {"type": "string", "maxLength": 64},
+                "chunk_index": {"type": "integer", "minimum": 0, "maximum": 7},
+                "chunk_count": {"type": "integer", "minimum": 1, "maximum": 8},
+                "chunk_base64": {"type": "string"},
+                "title": text,
+                **common,
+            }, []),
             False,
         ),
         _tool(
             "document_create",
-            "Build one black-and-white A4 page from the supplied text, including Cyrillic. The page is not sent to a printer.",
+            "Build black-and-white A4 pages from the supplied text, including Cyrillic, headings, paragraphs, a simple table and page numbers. At most 20 pages. Nothing is sent to a printer.",
             obj({"text": {"type": "string", "maxLength": 8000}, "title": text, **common}, ["text"]),
             False,
         ),
@@ -426,7 +442,7 @@ class Handler(BaseHTTPRequestHandler):
             return _result(msg_id, {
                 "protocolVersion": chosen,
                 "capabilities": {"tools": {"listChanged": False}, "elicitation": {}},
-                "serverInfo": {"name": "integra-print", "version": "1.4.1"},
+                "serverInfo": {"name": "integra-print", "version": "1.5.0"},
                 "instructions": "The server computes layout: use label_layout or layout with placement=center. A line role is only primary, secondary or body. Show the returned PNG, the printer, the size and the copy count. Words from the user are not consent. Do not send confirmed, a code, or a phrase. print_execute does not print twice. print_physical_confirm only returns a page URL and never sets owner_verified. The human types the acceptance phrase on that page.",
             })
         if method == "tools/list":

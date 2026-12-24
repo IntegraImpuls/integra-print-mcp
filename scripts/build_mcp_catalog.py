@@ -53,7 +53,7 @@ def build() -> dict:
         raise SystemExit(f"expected 39 tools, got schema {len(tools)} scopes {len(SCOPES)}")
     return {
         "name": "integra-print",
-        "version": "1.4.1",
+        "version": "1.5.0",
         "tool_count": len(tools),
         "limits": {
             "mcp_http_body_bytes": 12000000,

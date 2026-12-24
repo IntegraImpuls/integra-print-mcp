@@ -57,13 +57,14 @@ def test_sample_pdf_prepares_without_printing(tmp: Path):
         "idempotency_key": "anon-import",
     })
     assert imported["ok"], imported.get("error")
-    assert imported["sha256"] == imported["print_sha256"]
+    assert imported["sha256"] == __import__("hashlib").sha256(blob).hexdigest()
+    assert imported["print_sha256"]
     assert imported["synthetic"] is True and imported["source"] == "client_bytes"
-    assert imported["normalized"] is False and imported["pages"] >= 1
+    assert imported["pages"] >= 1
     meta = dispatch("doc-test", "document_get_metadata", {"document_id": imported["document_id"]})
-    assert meta["ok"] and meta["document"]["print_sha256"] == imported["sha256"]
+    assert meta["ok"] and meta["document"]["print_sha256"] == imported["print_sha256"]
+    assert meta["document"]["sha256"] == imported["sha256"]
     assert meta["document"]["synthetic"] is True and meta["document"]["source"] == "client_bytes"
-    assert meta["document"]["normalized"] is False
     preview = dispatch("doc-test", "document_preview", {"document_id": imported["document_id"], "page": 1})
     assert preview["ok"] and preview["png_base64"]
     prepared = dispatch("doc-test", "document_prepare", {
@@ -196,6 +197,35 @@ def test_physical_accept_needs_the_page(tmp: Path):
     assert after == before and batch == "ACCEPTED_FILE"
 
 
+def test_other_client_cannot_see_or_cancel(tmp: Path):
+    _prepare(tmp)
+    made = dispatch("owner-a", "label_create", {
+        "media": "100x50",
+        "name": "Свой",
+        "layout": {"placement": "center", "lines": [{"text": "LABEL-01", "role": "primary"}]},
+    })
+    assert made["ok"], made.get("error")
+    prepared = dispatch("owner-a", "print_prepare", {
+        "draft_id": made["draft_id"],
+        "revision": made["revision"],
+        "copies": 1,
+        "idempotency_key": "own-prepare",
+    })
+    assert prepared["ok"], prepared.get("error")
+    job_id = prepared["jobs"][0]["id"]
+    hidden = dispatch("owner-b", "print_status", {"job_id": job_id})
+    assert hidden["ok"] is False and hidden["status"] == "UNKNOWN"
+    cancelled = dispatch("owner-b", "print_cancel", {"job_id": job_id})
+    assert cancelled["ok"] is False and cancelled["status"] == "UNKNOWN"
+    history = dispatch("owner-b", "print_history", {})
+    assert history["ok"] and all(item["id"] != job_id for item in history["jobs"])
+    own = dispatch("owner-a", "print_status", {"job_id": job_id})
+    assert own["ok"] and own["job"]["id"] == job_id
+    with connect(tmp) as conn:
+        status = conn.execute("SELECT status FROM jobs WHERE id=?", (job_id,)).fetchone()["status"]
+    assert status != "CANCELLED"
+
+
 if __name__ == "__main__":
     import tempfile
     for fn in (
@@ -204,6 +234,7 @@ if __name__ == "__main__":
         test_render_timeout_is_a_machine_code,
         test_partial_paper_is_not_full_confirmation,
         test_physical_accept_needs_the_page,
+        test_other_client_cannot_see_or_cancel,
     ):
         folder = Path(tempfile.mkdtemp(prefix="enhance02-"))
         print(fn.__name__)

@@ -19,7 +19,6 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from studio.pdfguard import MAX_PDF_BYTES
 from studio.printflow import (
     consent_block,
     grace_minutes,
@@ -201,7 +200,7 @@ def _purge_imports(conn) -> int:
     cutoff = (datetime.strptime(now(), "%Y-%m-%d %H:%M:%S") - timedelta(hours=24)).strftime("%Y-%m-%d %H:%M:%S")
     data = _db_dir(conn)
     rows = conn.execute(
-        "SELECT id, sha256 FROM imported_docs WHERE created_at < ? AND status='stored'",
+        "SELECT id, sha256, print_sha256 FROM imported_docs WHERE created_at < ? AND status='stored'",
         (cutoff,),
     ).fetchall()
     removed = 0
@@ -214,10 +213,15 @@ def _purge_imports(conn) -> int:
             continue
         doc_id = str(row["id"] or "")
         digest = str(row["sha256"] or "")
+        print_sha = str(row["print_sha256"] or "")
         shared = conn.execute(
             "SELECT id FROM imported_docs WHERE sha256=? AND id<>?",
             (digest, doc_id),
         ).fetchone()
+        shared_print = conn.execute(
+            "SELECT id FROM imported_docs WHERE print_sha256=? AND id<>?",
+            (print_sha, doc_id),
+        ).fetchone() if print_sha else None
         conn.execute("DELETE FROM imported_docs WHERE id=?", (doc_id,))
         removed += 1
         if data is None or not _hex_name(doc_id, 32):
@@ -225,6 +229,8 @@ def _purge_imports(conn) -> int:
         root = data / "imports"
         if shared is None and _hex_name(digest, 64):
             _unlink_contained(root / "blobs" / f"{digest}.pdf", root / "blobs")
+        if shared_print is None and print_sha != digest and _hex_name(print_sha, 64):
+            _unlink_contained(root / "blobs" / f"{print_sha}.pdf", root / "blobs")
         preview = root / "preview"
         for path in preview.glob(doc_id + "-p*.png"):
             _unlink_contained(path, preview)
@@ -944,30 +950,20 @@ def print_consent_refresh(data: Path, args: dict) -> dict:
 
 
 def _pdf_pages(blob: bytes) -> int:
-    from studio.pdfguard import inspect_pdf
-    return inspect_pdf(blob).pages
+    from studio.qpdfgate import decide
+    decision = decide(blob)
+    if decision.code:
+        return 0
+    return decision.pages
 
 
 def _reject_pdf(blob: bytes) -> tuple[str | None, str, int]:
-    """Return message, machine code and structural page count."""
-    from studio.pdfguard import PdfGateError, inspect_pdf
-    if len(blob) > MAX_PDF_BYTES:
-        return "PDF больше 8 МБ.", "PDF_SIZE_LIMIT", 0
-    if not blob.startswith(b"%PDF-"):
-        return "Файл не является PDF.", "PDF_INVALID", 0
-    try:
-        report = inspect_pdf(blob)
-    except PdfGateError as exc:
-        return exc.message, exc.code, 0
-    if report.encrypted:
-        return "Зашифрованный PDF не принимается.", "PDF_ENCRYPTED", report.pages
-    if report.dangerous:
-        return "PDF содержит запрещённое активное содержимое.", "PDF_ACTIVE_CONTENT", report.pages
-    if report.pages < 1:
-        return "В PDF нет страниц.", "PDF_INVALID", report.pages
-    if report.pages > MAX_PAGES:
-        return "В PDF больше 20 страниц.", "PDF_PAGE_LIMIT", report.pages
-    return None, "", report.pages
+    """Return message, machine code and page count from qpdf."""
+    from studio.qpdfgate import decide
+    decision = decide(blob)
+    if decision.code:
+        return decision.message, decision.code, 0
+    return None, "", decision.pages
 
 
 def _record_import(conn, doc_id: str, digest: str, title: str, pages: int, client: str, width: int, height: int, print_sha: str, normalized: int) -> None:
@@ -983,52 +979,63 @@ def _record_import(conn, doc_id: str, digest: str, title: str, pages: int, clien
 
 def document_import(data: Path, args: dict) -> dict:
     from studio.mcpapi import ACTOR
-    raw = args.get("pdf_base64")
-    if not isinstance(raw, str) or not raw.strip():
-        return _fail("Нужно содержимое PDF в pdf_base64. Ссылка не принимается.")
-    text = raw.strip()
-    if text.lower().startswith(("http://", "https://", "file:")):
-        return _fail("Ссылка не принимается. Сервер не забирает файлы сам.", status="FAILED")
-    if args.get("mime") not in (None, "", "application/pdf"):
-        return _fail("Ожидается application/pdf.", status="FAILED", error_code="PDF_INVALID")
-    try:
-        blob = base64.b64decode(text, validate=True)
-    except Exception:
-        return _fail("Содержимое PDF не разбирается.", status="FAILED", error_code="PDF_INVALID")
-    problem, code, _declared_pages = _reject_pdf(blob)
-    if problem:
-        return _fail(problem, status="FAILED", error_code=code)
+    incoming = _incoming_bytes(data, args)
+    if incoming.get("partial"):
+        return _ok(status="PARTIAL", received=incoming.get("received"), count=incoming.get("count"), chunk_id=incoming.get("chunk_id"), source="client_bytes", paper_out_confirmed=False)
+    if not incoming.get("ok"):
+        return _fail(incoming.get("error") or "Файл не принят.", status="FAILED", error_code=incoming.get("code") or "PDF_INVALID")
+    blob = incoming["data"]
+    produced = _pdf_from_bytes(blob, args)
+    if not produced.get("ok"):
+        return _fail(produced.get("error") or "Файл не преобразован.", status="FAILED", error_code=produced.get("code") or "PDF_INVALID")
+    from studio.qpdfgate import decide
+    decision = decide(produced["data"])
+    if decision.code or not decision.print_bytes:
+        return _fail(decision.message or "PDF отклонён.", status="FAILED", error_code=decision.code or "PDF_INVALID")
     digest = hashlib.sha256(blob).hexdigest()
+    print_blob = decision.print_bytes
+    print_sha = hashlib.sha256(print_blob).hexdigest()
+    normalized = 0 if print_sha == digest else 1
     actor = (ACTOR.get() or "")[:40]
     doc_id = hashlib.sha256(f"{digest}:{actor}".encode()).hexdigest()[:32]
     if not _safe_id(doc_id):
         return _fail("Идентификатор документа отклонён.")
     root = _imports(data)
     blob_path = root / "blobs" / f"{digest}.pdf"
+    print_path = root / "blobs" / f"{print_sha}.pdf"
     if blob_path.resolve().parent != (root / "blobs").resolve():
         return _fail("Путь импорта отклонён.")
     blob_path.write_bytes(blob)
     os.chmod(blob_path, 0o640)
-    pages = _declared_pages
+    if print_path != blob_path:
+        print_path.write_bytes(print_blob)
+        os.chmod(print_path, 0o640)
+    pages = decision.pages
+
+    def _drop_import_blobs() -> None:
+        blob_path.unlink(missing_ok=True)
+        if print_path != blob_path:
+            print_path.unlink(missing_ok=True)
+
     tool = shutil.which("pdftoppm")
     if not tool:
-        blob_path.unlink(missing_ok=True)
+        _drop_import_blobs()
         return _fail("Предпросмотр PDF на этом компьютере недоступен. Импорт не сохранён.", status="FAILED", error_code="PDF_SANITIZATION_FAILED")
     prefix = root / "preview" / doc_id
     try:
         subprocess.run(
-            [tool, "-png", "-r", "100", "-f", "1", "-l", str(min(pages, MAX_PAGES)), str(blob_path), str(prefix)],
+            [tool, "-png", "-r", "100", "-f", "1", "-l", str(min(pages, MAX_PAGES)), str(print_path), str(prefix)],
             check=True, timeout=40, capture_output=True,
         )
     except subprocess.TimeoutExpired:
-        blob_path.unlink(missing_ok=True)
+        _drop_import_blobs()
         return _fail("Разбор страниц PDF превысил время.", status="FAILED", error_code="PDF_RENDER_TIMEOUT")
     except (OSError, subprocess.SubprocessError):
-        blob_path.unlink(missing_ok=True)
+        _drop_import_blobs()
         return _fail("Страницы PDF не разобраны. Файл не сохранён.", status="FAILED", error_code="PDF_SANITIZATION_FAILED")
     written = sorted((root / "preview").glob(doc_id + "-*.png"))
     if len(written) < 1 or len(written) > MAX_PAGES:
-        blob_path.unlink(missing_ok=True)
+        _drop_import_blobs()
         for path in written:
             path.unlink(missing_ok=True)
         return _fail("Число страниц предпросмотра не совпало.", status="FAILED", error_code="PDF_SANITIZATION_FAILED")
@@ -1040,8 +1047,6 @@ def document_import(data: Path, args: dict) -> dict:
     sample = Image.open(renamed[0])
     width_mm, height_mm = (297, 210) if sample.width > sample.height else (210, 297)
     title = str(args.get("title") or "Импортированный PDF")[:120].replace("/", " ")
-    print_sha = digest
-    normalized = 0
     with connect(data) as conn:
         _record_import(conn, doc_id, digest, title, len(renamed), actor, width_mm, height_mm, print_sha, normalized)
         conn.commit()
@@ -1050,14 +1055,14 @@ def document_import(data: Path, args: dict) -> dict:
         status="stored",
         sha256=digest,
         print_sha256=print_sha,
-        normalized=False,
+        normalized=bool(normalized),
         pages=len(renamed),
         mime="application/pdf",
         synthetic=True,
         source="client_bytes",
         async_required=False,
         paper_out_confirmed=False,
-        note="Импорт синхронный. Печатные байты совпадают с оригиналом. Сервер не обращался к внешнему адресу и не открывал ссылки.",
+        note="Импорт синхронный. Оригинал сохранён отдельно от байтов, которые пойдут на печать. Сервер не обращался к внешнему адресу и не открывал ссылки.",
     )
 
 
@@ -1068,66 +1073,197 @@ def document_create(data: Path, args: dict) -> dict:
         return _fail("Нужен текст документа.")
     if len(text) > MAX_TEXT:
         return _fail("Текст длиннее 8000 знаков.")
-    image = _render_a4(text, FONTS)
+    images = _render_a4_pages(text, FONTS)
+    if isinstance(images, str):
+        return _fail(images, status="FAILED")
     raw = io.BytesIO()
-    image.convert("RGB").save(raw, format="PDF", resolution=120.0)
+    rgb = [page.convert("RGB") for page in images]
+    rgb[0].save(raw, format="PDF", save_all=True, append_images=rgb[1:], resolution=120.0)
     blob = raw.getvalue()
     if not blob.startswith(b"%PDF-"):
         return _fail("Страница А4 не собрана.", status="FAILED")
+    from studio.qpdfgate import decide
+    decision = decide(blob)
+    if decision.code or not decision.print_bytes:
+        return _fail(decision.message or "Страница А4 не прошла проверку.", status="FAILED", error_code=decision.code or "PDF_INVALID")
     digest = hashlib.sha256(blob).hexdigest()
+    print_blob = decision.print_bytes
+    print_sha = hashlib.sha256(print_blob).hexdigest()
     actor = (ACTOR.get() or "")[:40]
     doc_id = hashlib.sha256(f"{digest}:{actor}".encode()).hexdigest()[:32]
     root = _imports(data)
     (root / "blobs" / f"{digest}.pdf").write_bytes(blob)
-    image.save(root / "preview" / f"{doc_id}-p1.png")
+    if print_sha != digest:
+        (root / "blobs" / f"{print_sha}.pdf").write_bytes(print_blob)
+    for index, image in enumerate(images, start=1):
+        image.save(root / "preview" / f"{doc_id}-p{index}.png")
     title = str(args.get("title") or "Документ А4")[:120]
+    normalized = 0 if print_sha == digest else 1
     with connect(data) as conn:
         conn.execute(
             """INSERT INTO imported_docs
                (id, sha256, title, kind, pages, client_id, created_at, status, width_mm, height_mm, print_sha256, normalized)
-               VALUES (?, ?, ?, 'created', 1, ?, ?, 'stored', 210, 297, ?, 0)
+               VALUES (?, ?, ?, 'created', ?, ?, ?, 'stored', 210, 297, ?, ?)
                ON CONFLICT(id) DO NOTHING""",
-            (doc_id, digest, title, actor, now(), digest),
+            (doc_id, digest, title, len(images), actor, now(), print_sha, normalized),
         )
         conn.commit()
     return _ok(
         document_id=doc_id,
         status="stored",
         sha256=digest,
-        pages=1,
+        print_sha256=print_sha,
+        normalized=bool(normalized),
+        pages=len(images),
         width_mm=210,
         height_mm=297,
         mime="application/pdf",
         synthetic=True,
         source="client_bytes",
         paper_out_confirmed=False,
-        note="Чёрно-белая страница А4. Цвет не используется.",
+        note="Чёрно-белая страница А4. Цвет не используется. На печать уходит проверенное представление.",
     )
 
 
-def _render_a4(text: str, fonts: Path) -> Image.Image:
+def _render_a4_pages(text: str, fonts: Path) -> list[Image.Image] | str:
+    """Lay out headings, paragraphs, simple tables and page numbers. At most 20 pages."""
     width, height = 992, 1403
+    margin = 72
+    bottom = height - 72
+    body = ImageFont.truetype(str(fonts / "PTSans-Regular.ttf"), 22)
+    bold_path = fonts / "PTSans-Bold.ttf"
+    heading = ImageFont.truetype(str(bold_path if bold_path.is_file() else fonts / "PTSans-Regular.ttf"), 32)
+    small = ImageFont.truetype(str(fonts / "PTSans-Regular.ttf"), 14)
+    pages: list[Image.Image] = []
     image = Image.new("L", (width, height), "white")
     draw = ImageDraw.Draw(image)
-    font = ImageFont.truetype(str(fonts / "PTSans-Regular.ttf"), 22)
-    margin = 64
     y = margin
-    for paragraph in text.splitlines():
-        line = ""
-        words = paragraph.split(" ") if paragraph else [""]
+
+    def finish() -> str | None:
+        nonlocal image, draw, y
+        if len(pages) >= 20:
+            return "Текст не помещается на 20 страницах А4."
+        pages.append(image)
+        image = Image.new("L", (width, height), "white")
+        draw = ImageDraw.Draw(image)
+        y = margin
+        return None
+
+    def ensure(need: int) -> str | None:
+        nonlocal y
+        if y + need <= bottom:
+            return None
+        return finish()
+
+    for raw_line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        line = raw_line.rstrip()
+        if not line.strip():
+            y += 16
+            if y > bottom:
+                stopped = finish()
+                if stopped:
+                    return stopped
+            continue
+        if line.startswith("# "):
+            stopped = ensure(48)
+            if stopped:
+                return stopped
+            draw.text((margin, y), line[2:][:180], fill=0, font=heading)
+            y += 48
+            continue
+        cells = [cell.strip() for cell in line.split("|")] if line.count("|") >= 1 else []
+        if len(cells) >= 2 and all(len(cell) <= 80 for cell in cells):
+            stopped = ensure(36)
+            if stopped:
+                return stopped
+            usable = width - margin * 2
+            column = usable // len(cells)
+            draw.rectangle((margin, y, width - margin, y + 32), outline=0)
+            for index, cell in enumerate(cells):
+                left = margin + index * column
+                draw.line((left, y, left, y + 32), fill=0)
+                draw.text((left + 6, y + 6), cell[:40], fill=0, font=body)
+            y += 36
+            continue
+        words = line.split(" ")
+        built = ""
         for word in words:
-            trial = (line + " " + word).strip()
-            if draw.textlength(trial, font=font) > width - margin * 2 and line:
-                draw.text((margin, y), line, fill=0, font=font)
+            trial = (built + " " + word).strip()
+            if draw.textlength(trial, font=body) > width - margin * 2 and built:
+                stopped = ensure(32)
+                if stopped:
+                    return stopped
+                draw.text((margin, y), built, fill=0, font=body)
                 y += 32
-                line = word
+                built = word
             else:
-                line = trial
-            if y > height - margin:
-                return image
-        draw.text((margin, y), line, fill=0, font=font)
+                built = trial
+        stopped = ensure(32)
+        if stopped:
+            return stopped
+        draw.text((margin, y), built, fill=0, font=body)
         y += 32
-    return image
+    pages.append(image)
+    for index, page in enumerate(pages, start=1):
+        ImageDraw.Draw(page).text((width // 2 - 10, height - 48), str(index), fill=0, font=small)
+    return pages
+
+
+def _incoming_bytes(data: Path, args: dict) -> dict:
+    from studio.mcpapi import ACTOR
+    if args.get("chunk_id"):
+        from studio.chunks import accept_chunk
+        return accept_chunk(data, ACTOR.get() or "", args)
+    raw = args.get("pdf_base64")
+    if not isinstance(raw, str) or not raw.strip():
+        raw = args.get("content_base64")
+    if not isinstance(raw, str) or not raw.strip():
+        return {"ok": False, "code": "PDF_INVALID", "error": "Нужны байты файла. Ссылка не принимается."}
+    text = raw.strip()
+    if text.lower().startswith(("http://", "https://", "file:", "data:")):
+        return {"ok": False, "code": "URL_REJECTED", "error": "Ссылка не принимается. Сервер не забирает файлы сам."}
+    try:
+        blob = base64.b64decode(text, validate=True)
+    except Exception:
+        return {"ok": False, "code": "PDF_INVALID", "error": "Содержимое не разбирается."}
+    if not blob:
+        return {"ok": False, "code": "EMPTY_INPUT", "error": "Файл пуст."}
+    return {"ok": True, "partial": False, "data": blob}
+
+
+def _pdf_from_bytes(blob: bytes, args: dict) -> dict:
+    from studio.convert import convert
+    from studio.mcpapi import FONTS
+    media = args.get("media_type") or args.get("mime") or None
+    name = args.get("display_name") if isinstance(args.get("display_name"), str) else None
+    converted = convert(blob, filename=name, media_type=media if isinstance(media, str) and media else None)
+    if not converted.get("ok"):
+        if converted.get("code") != "ISOLATED_CONVERSION_REQUIRED":
+            return converted
+        from studio.officeconv import execute_office
+        office = execute_office(blob, str(converted.get("source_kind") or ""), name or "")
+        if not office.get("ok"):
+            return office
+        return {"ok": True, "data": office["data"]}
+    if converted.get("passthrough"):
+        return {"ok": True, "data": converted["data"]}
+    if converted.get("kind") == "text":
+        images = _render_a4_pages(str(converted.get("text") or ""), FONTS)
+        if isinstance(images, str):
+            return {"ok": False, "code": "INPUT_TOO_LARGE", "error": images}
+        raw = io.BytesIO()
+        rgb = [page.convert("RGB") for page in images]
+        rgb[0].save(raw, format="PDF", save_all=True, append_images=rgb[1:], resolution=120.0)
+        return {"ok": True, "data": raw.getvalue()}
+    if converted.get("kind") == "image":
+        stream = io.BytesIO(converted["data"])
+        image = Image.open(stream)
+        image.load()
+        frame = image.convert("RGB")
+        raw = io.BytesIO()
+        frame.save(raw, format="PDF", resolution=120.0)
+        return {"ok": True, "data": raw.getvalue()}
+    return {"ok": False, "code": "UNSUPPORTED_FORMAT", "error": "Формат не преобразован в PDF."}
 
 
 def import_record(data: Path, document_id: str) -> dict | None:
@@ -1222,14 +1358,23 @@ def document_delete(data: Path, args: dict) -> dict:
             ("2000-01-01 00:00:00", doc_id),
         )
         digest = row["sha256"]
+        print_sha = row["print_sha256"] if "print_sha256" in row.keys() else ""
         conn.execute("DELETE FROM imported_docs WHERE id=?", (doc_id,))
         others = conn.execute("SELECT id FROM imported_docs WHERE sha256=?", (digest,)).fetchone()
+        others_print = conn.execute(
+            "SELECT id FROM imported_docs WHERE print_sha256=? OR sha256=?",
+            (print_sha, print_sha),
+        ).fetchone() if print_sha else None
         conn.commit()
     root = _imports(data)
     if not others:
         blob = root / "blobs" / f"{digest}.pdf"
         if blob.is_file() and blob.resolve().parent == (root / "blobs").resolve():
             blob.unlink()
+    if print_sha and print_sha != digest and not others_print:
+        printed = root / "blobs" / f"{print_sha}.pdf"
+        if printed.is_file() and printed.resolve().parent == (root / "blobs").resolve():
+            printed.unlink()
     for path in (root / "preview").glob(doc_id + "-p*.png"):
         if path.resolve().parent == (root / "preview").resolve():
             path.unlink()
@@ -1295,7 +1440,8 @@ def _job_visible(conn, job_id: str) -> bool:
     ).fetchone()
     if token and job_id in str(token["job_ids"] or "").split(",") and (token["client_id"] or ""):
         return token["client_id"] == actor
-    return (job["user"] or "") in {actor, "office"}
+    # A shared spool user such as "office" is not an owner. Only the caller's own id matches.
+    return (job["user"] or "") == actor
 
 
 def _paper_rows(conn, job_ids: list[str]) -> tuple[list[tuple[str, str, str]], str | None]:

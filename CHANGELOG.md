@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Not published. The public tag remains v1.3.0.
+
+- A `javascript:`, `vbscript:`, or `file:` URI in the qpdf object graph is rejected, including a hex-encoded URI and a `/Next` chain. An ordinary `https` link is still accepted.
+- PDF acceptance uses `qpdf` together with `pdfinfo`. Exit 0 is required. A warning, an xref reconstruction, or a parser disagreement is a refusal. The stored print bytes are the qpdf rewrite. `sha256` is the original file and `print_sha256` is the rewrite. `pdfguard.py` remains a name-level check and is not the accept path.
+- `qpdf` and `poppler-utils` are installed by the CI job and the file-transport image.
+- `requirements.txt` pins `pillow==13.0.0`. On Python 3.12, `pip-audit` reports only CVE-2026-137940. Pillow 13.1.0 is not on PyPI. The audit is not ignored.
+- `printers.json` can add an operator printer id. The sample ids stay `tsc-te200` and `canon-mp495`. A configured printer is listed with status UNKNOWN. Preparing a job for it is refused. Queue names cannot contain a path.
+
+## 1.5.0 — release candidate, not published
+
+The candidate adds qpdf as the PDF structural check, separate original and print hashes, client-bytes import for text, HTML, Markdown, images and office files, chunked transfer, operator printer profiles that do not copy the sample calibration, and Russian and English confirm pages. Publication is waiting on the dependency audit: Pillow 13.0.0 still matches CVE-2026-137940, and 13.1.0 is not on PyPI. pip-audit is not disabled.
+
 ## 1.4.1 — release candidate
 
 1.4.0 was never published. 1.4.1 adds the document and batch tools that 1.3.0 did not ship.

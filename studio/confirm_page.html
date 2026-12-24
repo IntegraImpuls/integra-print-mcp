@@ -1,18 +1,18 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="system">
+<html lang="@@LANG@@" data-theme="system">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Подтверждение печати</title>
+<title>@@TITLE@@</title>
 <link rel="stylesheet" href="/static/studio.css?v=181">
 <link rel="stylesheet" href="/static/confirm.css?v=181">
 </head>
 <body class="confirm-body">
 <header class="confirm-bar">
-  <strong>Подтверждение печати</strong>
+  <strong>@@HEADER@@</strong>
   <span class="spacer"></span>
-  <button type="button" id="theme-btn">Тема</button>
+  <button type="button" id="theme-btn">@@THEME@@</button>
 </header>
 <main class="confirm-layout">
 <section class="confirm-card" id="confirm-cluster">
@@ -21,6 +21,7 @@
 @@PREVIEW@@
 </main>
 @@DIALOG@@
-<script src="/static/confirm.js?v=181"></script>
+<script>window.INTEGRA_I18N = @@I18N@@;</script>
+<script src="/static/confirm.js?v=182"></script>
 </body>
 </html>

@@ -1,13 +1,14 @@
 /* Confirm page. Clipboard API is HTTPS-only. On office HTTP the click uses execCommand. */
 (function () {
   const THEMES = ["system", "light", "dark"];
-  const THEME_LABEL = { system: "Как в системе", light: "Светлая", dark: "Тёмная" };
+  const pack = window.INTEGRA_I18N || {};
+  const THEME_LABEL = { system: pack.system || "Как в системе", light: pack.light || "Светлая", dark: pack.dark || "Тёмная" };
 
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("integra-theme", theme); } catch (err) { /* private mode */ }
     const button = document.getElementById("theme-btn");
-    if (button) button.textContent = THEME_LABEL[theme] || "Тема";
+    if (button) button.textContent = THEME_LABEL[theme] || pack.theme || "Тема";
   }
 
   let stored = "system";
@@ -58,7 +59,7 @@
     mark.setAttribute("aria-hidden", "true");
     mark.textContent = "✓";
     statusEl.appendChild(mark);
-    statusEl.appendChild(document.createTextNode("Скопировано"));
+    statusEl.appendChild(document.createTextNode(pack.copied || "Скопировано"));
     if (phrase) phrase.focus();
     window.clearTimeout(timer);
     timer = window.setTimeout(function () {
@@ -71,7 +72,7 @@
     selectCode();
     if (!statusEl) return;
     statusEl.className = "copy-status copy-fail";
-    statusEl.textContent = "Не удалось скопировать. Код выделен — скопируйте его вручную.";
+    statusEl.textContent = pack.copy_failed || "Не удалось скопировать. Код выделен — скопируйте его вручную.";
   }
 
   function fallbackCopy(text) {

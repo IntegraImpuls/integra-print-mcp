@@ -1,0 +1,13 @@
+# File-transport stack. It does not mount USB devices and does not call a printer.
+services:
+  studio:
+    build:
+      context: ../..
+      dockerfile: packaging/docker/Dockerfile
+    environment:
+      STUDIO_TRANSPORT: file
+      STUDIO_HOST: 0.0.0.0
+      STUDIO_PORT: "8088"
+      STUDIO_DATA: /tmp/integra-print
+    ports:
+      - "127.0.0.1:8088:8088"

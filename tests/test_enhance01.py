@@ -274,6 +274,28 @@ def test_purge_unlinks_import_files(tmp: Path):
     assert left == 0
 
 
+def _javascript_pdf() -> bytes:
+    """A qpdf-readable one-page PDF whose catalog opens a JavaScript action."""
+    objects = {
+        1: b"<< /Type /Catalog /Pages 2 0 R /OpenAction << /S /JavaScript /JS (alert) >> >>",
+        2: b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+        3: b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+        4: b"<< /Length 44 >>\nstream\nBT /F1 12 Tf 72 720 Td (Hi) Tj ET\nendstream",
+        5: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    }
+    chunks = [b"%PDF-1.4\n"]
+    offsets = {}
+    for num in range(1, 6):
+        offsets[num] = sum(len(part) for part in chunks)
+        chunks.append(b"%d 0 obj\n%s\nendobj\n" % (num, objects[num]))
+    xref_at = sum(len(part) for part in chunks)
+    chunks.append(b"xref\n0 6\n0000000000 65535 f \n")
+    for num in range(1, 6):
+        chunks.append(b"%010d 00000 n \n" % offsets[num])
+    chunks.append(b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % xref_at)
+    return b"".join(chunks)
+
+
 def test_documents_and_rejects(tmp: Path):
     _prepare(tmp)
     created = dispatch("doc-test", "document_create", {
@@ -301,7 +323,7 @@ def test_documents_and_rejects(tmp: Path):
     assert link["ok"] is False
     banned = dispatch("doc-test", "document_import", {"pdf_base64": "QQ==", "url": "https://files.example/a.pdf"})
     assert banned["ok"] is False
-    active = base64.b64encode(b"%PDF-1.4\n1 0 obj\n<< /JavaScript (alert) >>\nendobj\n").decode()
+    active = base64.b64encode(_javascript_pdf()).decode()
     blocked = dispatch("doc-test", "document_import", {"pdf_base64": active, "idempotency_key": "doc-js"})
     assert blocked["ok"] is False and blocked.get("error_code") == "PDF_ACTIVE_CONTENT"
     image = Image.new("RGB", (200, 280), "white")

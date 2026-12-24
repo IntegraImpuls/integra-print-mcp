@@ -6,9 +6,9 @@ Status words in this file are only VERIFIED, EXPERIMENTAL, PLANNED or UNSUPPORTE
 |---|---|---|
 | File backend (`STUDIO_TRANSPORT=file`) | VERIFIED | Covered by the tests in this tree, including batch, import, consent refresh and physical acceptance. No printer is called. |
 | MCP HTTP, 39 tools, version 1.4.1 | VERIFIED | Protocol tests against the file backend. |
-| `pdfguard` structural filter | VERIFIED | In-tree tests cover the known structural cases, including an object hidden in a declared stream. No third-party PDF parser and no penetration test. |
+| qpdf plus pdfinfo acceptance | LOCAL | In-tree tests reject active content, encryption, a hidden object, and oversized parser output. A clean JavaScript file that `qpdf --check` accepts with exit 0 is refused. Independent review of the final tree is not closed, so this row is not VERIFIED. |
 | PDF preview via `pdftoppm` | VERIFIED | When `pdftoppm` is installed. The render-timeout test skips only if it is missing. |
-| Linux GitHub CI | EXPERIMENTAL | The workflow is in the tree. This candidate was not pushed, so GitHub has not run it. The dependency-audit step runs `pip-audit` and does not skip. On the Python 3.10 proof install it fails on Pillow 12.3.0. On Python 3.12, which the workflow selects, it resolves Pillow 13.0.0 and still fails on CVE-2026-137940, which has no published fix. |
+| Linux GitHub CI | EXPERIMENTAL | The workflow is in the tree and has not been pushed for this candidate. It installs `qpdf` and `poppler-utils`, runs `pip-audit`, and does not skip a failure. On Python 3.12 with `pillow==13.0.0` the audit reports CVE-2026-137940 and exits 1. Pillow 13.1.0 is not on PyPI. |
 | CUPS | EXPERIMENTAL | Not called by the file-backend tests. |
 | USB printing | EXPERIMENTAL | Not called by the tests. |
 | Network printers | EXPERIMENTAL | Not called by the tests. |

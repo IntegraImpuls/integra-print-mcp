@@ -1,5 +1,8 @@
 # File-transport image. It does not mount USB devices and does not call a printer.
 FROM python:3.12-slim-bookworm
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends qpdf poppler-utils \
+    && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --create-home --uid 10001 --shell /usr/sbin/nologin integra
 WORKDIR /opt/integra-print
 COPY requirements.txt .

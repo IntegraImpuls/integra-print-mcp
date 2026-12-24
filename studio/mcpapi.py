@@ -144,9 +144,10 @@ def _media(value: str) -> str | None:
     return MEDIA.get(str(value or "").strip())
 
 
-def _printer(value: str) -> str:
-    name = str(value or "tsc-te200").strip().lower()
-    return name if name in PRINTERS else ""
+def _printer(value: str, data: Path | None = None) -> str:
+    from studio.devices import find
+    row = find(data, value or "")
+    return row["id"] if row else ""
 
 
 def _roll(data: Path) -> str:
@@ -505,17 +506,26 @@ def _spool(data: Path, img: Image.Image, doc: dict, copies: int, template_id: st
     return {"ok": True, "jobs": jobs, "raster_hash": digest, "copies": count}
 
 
-def printers_list() -> dict:
-    return _ok(printers=[
-        {"id": "tsc-te200", "name": "TSC TE200", "kind": "label", "queue": "TSC-TE200-RAW"},
-        {"id": "canon-mp495", "name": "Canon PIXMA MP495", "kind": "document", "queue": "Canon-MP495", "color": "DEGRADED"},
-    ])
+def printers_list(data: Path | None = None) -> dict:
+    from studio.devices import catalog
+    return _ok(printers=catalog(data))
 
 
 def printer_status_tool(data: Path, printer: str) -> dict:
-    device = _printer(printer or "tsc-te200")
-    if not device:
-        return _fail("Неизвестный принтер. Доступны tsc-te200 и canon-mp495.")
+    from studio.devices import find
+    row = find(data, printer or "tsc-te200")
+    if not row:
+        return _fail("Неизвестный принтер. Добавьте его в printers.json или выберите принтер из списка.")
+    device = row["id"]
+    if row["compatibility"] != "sample":
+        return _ok(
+            printer=device,
+            device_status="UNKNOWN",
+            compatibility="operator-configured",
+            queue=row["queue"],
+            paper_out_confirmed=False,
+            message="Профиль задан оператором. Готовность устройства и выход бумаги этим ответом не подтверждаются.",
+        )
     live = printer_status(_roll(data))
     if device == "canon-mp495":
         canon = live.get("canon") or {"color": "DEGRADED", "message": "Canon MP495: цветная печать неисправна."}
@@ -531,8 +541,20 @@ def printer_status_tool(data: Path, printer: str) -> dict:
     return _ok(printer=device, device_status=state, label=label, message=live.get("message"), connected=bool(live.get("connected")), paper_out_confirmed=False)
 
 
-def capabilities(printer: str) -> dict:
-    device = _printer(printer or "tsc-te200")
+def capabilities(printer: str, data: Path | None = None) -> dict:
+    from studio.devices import find
+    row = find(data, printer or "tsc-te200")
+    if not row:
+        return _fail("Неизвестный принтер.")
+    device = row["id"]
+    if row["compatibility"] != "sample":
+        return _ok(
+            printer=device,
+            kind=row["kind"],
+            queue=row["queue"],
+            compatibility="operator-configured",
+            note="Профиль не подтверждён на этом стенде. Предпросмотр возможен. Калибровка образца на него не копируется, и файл для устройства не создаётся.",
+        )
     if device == "canon-mp495":
         return _ok(printer=device, pages=["A4"], color="DEGRADED", duplex=False, note="Настройки очереди не меняются. Цветная печать неисправна.")
     if device != "tsc-te200":
@@ -931,9 +953,11 @@ def document_prepare(data: Path, args: dict) -> dict:
     item = _doc(str(args.get("document_id") or ""))
     if not item:
         return _fail("Документ не найден в разрешённом каталоге.")
-    printer = _printer(str(args.get("printer") or "canon-mp495"))
-    if printer != "canon-mp495":
-        return _fail("Документы офиса готовятся на canon-mp495.")
+    printer = _printer(str(args.get("printer") or "canon-mp495"), data)
+    from studio.devices import find
+    chosen = find(data, printer)
+    if not chosen or chosen.get("kind") != "document":
+        return _fail("Документ готовится на принтере документов из каталога.")
     pages = args.get("pages") or [1]
     if not isinstance(pages, list) or not pages or any(not isinstance(page, int) for page in pages):
         return _fail("Нужен список номеров страниц.")
@@ -967,7 +991,12 @@ def document_prepare(data: Path, args: dict) -> dict:
     (spool / f"{job_id}.png").write_bytes(raw)
     warnings = []
     if args.get("color"):
-        warnings.append("Цветная печать Canon неисправна. Задание можно подготовить, но цвет на листе не гарантируется.")
+        if printer == "canon-mp495":
+            warnings.append("Цветная печать Canon неисправна. Задание можно подготовить, но цвет на листе не гарантируется.")
+        else:
+            warnings.append("Цвет для этого принтера не подтверждён и не включается.")
+    if chosen.get("compatibility") != "sample":
+        warnings.append("Профиль задан оператором. Физическая передача в его очередь не подтверждена.")
     code = secrets.token_hex(4)
     with connect(data) as conn:
         conn.execute(
@@ -999,9 +1028,26 @@ def print_prepare(data: Path, args: dict) -> dict:
     doc, error = _document_from_args(data, args)
     if error:
         return error
-    printer = _printer(str(args.get("printer") or "tsc-te200"))
+    printer = _printer(str(args.get("printer") or "tsc-te200"), data)
+    from studio.devices import find
+    chosen = find(data, printer)
+    if not chosen or chosen.get("kind") != "label":
+        return _fail("Этикетка готовится на принтере этикеток из каталога.")
+    if chosen.get("compatibility") != "sample":
+        img, report = _render(data, doc, args.get("data") if isinstance(args.get("data"), dict) else {})
+        if report.get("errors"):
+            return _fail("Макет не готов.", errors=report.get("errors"), status="DRAFT")
+        return _ok(
+            status="PREVIEW_ONLY",
+            printer=printer,
+            compatibility="operator-configured",
+            sent=False,
+            paper_out_confirmed=False,
+            png_base64=_png(img),
+            note="Профиль не копирует калибровку образца. Файл для принтера не создаётся, пока транспорт этого устройства не проверен отдельно.",
+        )
     if printer != "tsc-te200":
-        return _fail("Этикетка готовится только на tsc-te200.")
+        return _fail("Этикетка образца готовится только на tsc-te200.")
     copies = max(1, min(50, int(args.get("copies") or 1)))
     img, report = _render(data, doc, args.get("data") if isinstance(args.get("data"), dict) else {})
     if report.get("errors"):
@@ -1182,6 +1228,13 @@ def _execute_doc(data: Path, job_id: str) -> dict:
     file_hash = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
     if file_hash != row["payload_hash"]:
         return _fail("Страница изменилась после разрешения. Повтор не отправляется.", status="FAILED", sent=False)
+    if row["printer"] != "canon-mp495":
+        return _fail(
+            "Транспорт этого принтера не подтверждён. На очередь ничего не отправлено.",
+            status="FAILED",
+            sent=False,
+            error_code="TRANSPORT_UNVERIFIED",
+        )
     if not physical_enabled():
         with connect(data) as conn:
             conn.execute("UPDATE mcp_docjobs SET used_at=?, status=? WHERE id=? AND used_at IS NULL", (now(), "accepted_file", job_id))
@@ -1218,10 +1271,21 @@ def print_execute(data: Path, args: dict) -> dict:
     return _execute_label(data, token)
 
 
+def _actor_sees(conn, job_id: str) -> bool:
+    """An MCP caller sees only their own job. The local studio process has no actor."""
+    if not (ACTOR.get() or "").strip():
+        return True
+    from studio.enhance import _job_visible
+    return _job_visible(conn, job_id)
+
+
 def print_status(data: Path, job_id: str) -> dict:
     with connect(data) as conn:
         row = conn.execute("SELECT id, status, error, copies, media_id, created_at FROM jobs WHERE id=?", (job_id,)).fetchone()
         doc = None if row else conn.execute("SELECT id, status, error, copies, printer, created_at FROM mcp_docjobs WHERE id=?", (job_id,)).fetchone()
+        if (row or doc) and not _actor_sees(conn, job_id):
+            row = None
+            doc = None
     if not row and not doc:
         return _fail("Задание не найдено.", status="UNKNOWN")
     source = dict(row or doc)
@@ -1236,6 +1300,8 @@ def print_status(data: Path, job_id: str) -> dict:
 
 def print_cancel(data: Path, job_id: str) -> dict:
     with connect(data) as conn:
+        if not _actor_sees(conn, job_id):
+            return _fail("Задание не найдено.", status="UNKNOWN")
         row = conn.execute("SELECT id, status FROM jobs WHERE id=?", (job_id,)).fetchone()
         if row:
             if str(row["status"]).casefold() in {"sent_to_printer", "physical_confirmation_pending", "owner_verified"}:
@@ -1301,7 +1367,10 @@ def record_owner_verified(data: Path, job_ids: list[str], quote: str, operation_
 
 def print_history(data: Path) -> dict:
     with connect(data) as conn:
-        rows = [dict(row) for row in conn.execute("SELECT id, created_at, media_id, copies, status, error FROM jobs ORDER BY created_at DESC LIMIT 30")]
+        rows = []
+        for row in conn.execute("SELECT id, created_at, media_id, copies, status, error FROM jobs ORDER BY created_at DESC LIMIT 30"):
+            if _actor_sees(conn, row["id"]):
+                rows.append(dict(row))
     return _ok(jobs=rows, paper_out_confirmed=False)
 
 
@@ -1329,7 +1398,7 @@ def dispatch(client_id: str, tool: str, args: dict) -> dict:
             result["duplicate"] = True
         else:
             result = _run(data, tool, args or {})
-            if key and result.get("status") not in {"AWAITING_CONFIRMATION", "DRAFT"}:
+            if key and result.get("status") not in {"AWAITING_CONFIRMATION", "DRAFT", "PARTIAL"}:
                 with connect(data) as conn:
                     _idem_put(conn, key, tool, request_hash, result)
     _log(data, client_id, tool, bool(result.get("ok")), str(result.get("error") or result.get("status") or "ok"))
@@ -1338,11 +1407,11 @@ def dispatch(client_id: str, tool: str, args: dict) -> dict:
 
 def _run(data: Path, tool: str, args: dict) -> dict:
     if tool == "printers_list":
-        return printers_list()
+        return printers_list(data)
     if tool == "printer_status":
         return printer_status_tool(data, str(args.get("printer") or "tsc-te200"))
     if tool == "printer_capabilities":
-        return capabilities(str(args.get("printer") or "tsc-te200"))
+        return capabilities(str(args.get("printer") or "tsc-te200"), data)
     if tool == "media_status":
         return media_status(data)
     if tool == "media_set":

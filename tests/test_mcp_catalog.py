@@ -26,7 +26,9 @@ def main():
     assert confirm["scope"] == "print.prepare"
     imported = next(item for item in catalog["tools"] if item["name"] == "document_import")
     assert imported["input_schema"]["additionalProperties"] is False
-    assert "pdf_base64" in imported["input_schema"]["required"]
+    props = imported["input_schema"]["properties"]
+    assert "pdf_base64" in props and "content_base64" in props and "chunk_base64" in props
+    assert imported["input_schema"]["required"] == []
     assert catalog["limits"]["mcp_http_body_bytes"] == 12000000
     assert catalog["limits"]["pdf_bytes"] == 8388608
     print("mcp catalog ok")

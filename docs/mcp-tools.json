@@ -1,6 +1,6 @@
 {
   "name": "integra-print",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "tool_count": 39,
   "limits": {
     "mcp_http_body_bytes": 12000000,
@@ -10,7 +10,7 @@
   "tools": [
     {
       "name": "printers_list",
-      "purpose": "Настроенные принтеры: TSC TE200 и Canon PIXMA MP495. Список не означает, что устройство готово печатать.",
+      "purpose": "Принтеры из комплекта и из printers.json. Запись в списке не означает, что устройство готово печатать.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -42,11 +42,8 @@
         "properties": {
           "printer": {
             "type": "string",
-            "enum": [
-              "tsc-te200",
-              "canon-mp495"
-            ],
-            "description": "tsc-te200 для этикеток, canon-mp495 для листов."
+            "pattern": "^[a-z0-9][a-z0-9-]{0,40}$",
+            "description": "Идентификатор из printers_list. В комплекте есть образцы tsc-te200 и canon-mp495. Другие принтеры задаёт оператор в printers.json."
           },
           "idempotency_key": {
             "type": "string",
@@ -79,11 +76,8 @@
         "properties": {
           "printer": {
             "type": "string",
-            "enum": [
-              "tsc-te200",
-              "canon-mp495"
-            ],
-            "description": "tsc-te200 для этикеток, canon-mp495 для листов."
+            "pattern": "^[a-z0-9][a-z0-9-]{0,40}$",
+            "description": "Идентификатор из printers_list. В комплекте есть образцы tsc-te200 и canon-mp495. Другие принтеры задаёт оператор в printers.json."
           },
           "idempotency_key": {
             "type": "string",
@@ -1222,11 +1216,8 @@
           },
           "printer": {
             "type": "string",
-            "enum": [
-              "tsc-te200",
-              "canon-mp495"
-            ],
-            "description": "tsc-te200 для этикеток, canon-mp495 для листов."
+            "pattern": "^[a-z0-9][a-z0-9-]{0,40}$",
+            "description": "Идентификатор из printers_list. В комплекте есть образцы tsc-te200 и canon-mp495. Другие принтеры задаёт оператор в printers.json."
           },
           "color": {
             "type": "boolean"
@@ -1282,11 +1273,8 @@
           },
           "printer": {
             "type": "string",
-            "enum": [
-              "tsc-te200",
-              "canon-mp495"
-            ],
-            "description": "tsc-te200 для этикеток, canon-mp495 для листов."
+            "pattern": "^[a-z0-9][a-z0-9-]{0,40}$",
+            "description": "Идентификатор из printers_list. В комплекте есть образцы tsc-te200 и canon-mp495. Другие принтеры задаёт оператор в printers.json."
           },
           "idempotency_key": {
             "type": "string",
@@ -1438,7 +1426,7 @@
     },
     {
       "name": "document_import",
-      "purpose": "Import a PDF the client already holds, as pdf_base64. The server inspects PDF objects, not raw substrings. A normal font and a link are allowed. JavaScript, program launch and embedded files are rejected. sha256 is the original file. print_sha256 is the bytes that would be printed. The server does not open a URL. Color is not used. The catalog row stays synthetic=true so the caller's import remains visible, and source is client_bytes.",
+      "purpose": "Import bytes the client already holds. One shot uses pdf_base64 or content_base64. A large file uses chunk_id, chunk_index, chunk_count and chunk_base64, at most 8 parts and 8 MiB. PDF, text, Markdown, HTML, PNG, JPEG, TIFF and office files are accepted. Office files become PDF only through local LibreOffice with macros disabled. The server does not open a URL or sign in to a cloud drive. JavaScript and embedded files in a PDF are rejected. sha256 is the original bytes. print_sha256 is the bytes that would be printed. source is client_bytes.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -1446,15 +1434,41 @@
           "pdf_base64": {
             "type": "string"
           },
-          "title": {
+          "content_base64": {
+            "type": "string"
+          },
+          "display_name": {
             "type": "string",
-            "description": "Короткий текст на этикетке."
+            "maxLength": 80
+          },
+          "media_type": {
+            "type": "string",
+            "maxLength": 120
           },
           "mime": {
             "type": "string",
-            "enum": [
-              "application/pdf"
-            ]
+            "maxLength": 120
+          },
+          "chunk_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "chunk_index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "chunk_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "chunk_base64": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "Короткий текст на этикетке."
           },
           "idempotency_key": {
             "type": "string",
@@ -1462,9 +1476,7 @@
             "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
           }
         },
-        "required": [
-          "pdf_base64"
-        ]
+        "required": []
       },
       "output_notes": "Stores the caller's PDF after the structural gate. Returns sha256, print_sha256, normalized, synthetic=true and source=client_bytes. A URL is rejected. Active content is rejected. The 8 MiB PDF cap is separate from the 12000000-byte MCP body cap.",
       "scope": "documents.preview",
@@ -1482,7 +1494,7 @@
     },
     {
       "name": "document_create",
-      "purpose": "Build one black-and-white A4 page from the supplied text, including Cyrillic. The page is not sent to a printer.",
+      "purpose": "Build black-and-white A4 pages from the supplied text, including Cyrillic, headings, paragraphs, a simple table and page numbers. At most 20 pages. Nothing is sent to a printer.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
