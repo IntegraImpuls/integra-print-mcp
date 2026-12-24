@@ -202,7 +202,11 @@ def test_object_hidden_in_a_stream_is_rejected():
     assert _stream_hides(b"5 0%pad\nobj\n" + action + b"endobj\n") == "PDF_INVALID"
     assert _stream_hides(b"5 0 obj\n" + action, b"BT (Hi) Tj ET\n") == "PDF_INVALID"
     assert _stream_hides(b"+5 +0 obj\n" + action, b"BT (Hi) Tj ET\n") == "PDF_INVALID"
+    assert _stream_hides(b"5+0 obj\n" + action, b"BT (Hi) Tj ET\n") == "PDF_INVALID"
+    assert _stream_hides(b"5-0 obj\n" + action, b"BT (Hi) Tj ET\n") == "PDF_INVALID"
+    assert _stream_hides(b"+5+0 obj\n" + action, b"BT (Hi) Tj ET\n") == "PDF_INVALID"
     assert _stream_hides_without_length(b"+5 +0 obj\n" + action) == "PDF_INVALID"
+    assert _stream_hides_without_length(b"5+0 obj\n" + action) == "PDF_INVALID"
     assert _stream_hides(b"q 5 0 obj\nBT (Hi) Tj ET\n") == ""
     assert _stream_hides(b"/Span << /Lang (ru) >> BDC\n") == ""
 

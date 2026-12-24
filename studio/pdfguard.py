@@ -220,7 +220,9 @@ def _hidden_object(blob: bytes, data_at: int, data_end: int) -> bool:
             after_num = _pdf_int(blob, pos, data_end)
             if after_num is not None:
                 gap = _skip_pdf_gap(blob, after_num, data_end)
-                after_gen = _pdf_int(blob, gap, data_end) if gap > after_num else None
+                # A sign may sit against the object number: "5+0 obj".
+                # Requiring whitespace there skipped the generation and missed the header.
+                after_gen = _pdf_int(blob, gap, data_end)
                 if after_gen is not None:
                     word = _skip_pdf_gap(blob, after_gen, data_end)
                     if word > after_gen and _keyword_at(blob, word, data_end, b"obj"):
