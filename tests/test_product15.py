@@ -137,6 +137,8 @@ def test_office_name_is_not_an_argument_and_zip_paths_are_refused():
     class FakeProc:
         def __init__(self, argv, **_kwargs):
             seen["argv"] = list(argv)
+            wrapper = next(part for part in argv if str(part).endswith("/run-convert"))
+            seen["wrapper"] = Path(wrapper).read_text(encoding="utf-8")
             out = Path(argv[argv.index("--outdir") + 1])
             (out / "document.pdf").write_bytes(b"%PDF-1.4\n%\n")
 
@@ -145,17 +147,51 @@ def test_office_name_is_not_an_argument_and_zip_paths_are_refused():
 
     officeconv.shutil.which = fake_which
     officeconv.subprocess.Popen = FakeProc
+    custom = Path(tempfile.mkdtemp(prefix="integra-data-"))
+    previous = os.environ.get("STUDIO_DATA")
+    os.environ["STUDIO_DATA"] = str(custom)
     try:
         converted = officeconv.execute_office(good.getvalue(), "docx", "-env:EVIL")
     finally:
+        if previous is None:
+            os.environ.pop("STUDIO_DATA", None)
+        else:
+            os.environ["STUDIO_DATA"] = previous
         officeconv.shutil.which = real_which
         officeconv.subprocess.Popen = real_popen
+        custom.rmdir()
+    hides = []
+    argv = seen["argv"]
+    index = 0
+    while index < len(argv):
+        if argv[index] == "--hide" and index + 1 < len(argv):
+            hides.append(argv[index + 1])
+            index += 2
+            continue
+        index += 1
     assert converted["ok"] is True and converted["network_isolated"] is True and converted["mount_isolated"] is True
-    assert seen["argv"][0].endswith("prlimit") and "--mount" in seen["argv"] and "--net" in seen["argv"]
-    assert seen["argv"][-1] == "document.docx"
-    assert any(part.endswith("/soffice") for part in seen["argv"])
-    assert any(part.endswith("/run-convert") for part in seen["argv"])
-    assert all("EVIL" not in str(part) for part in seen["argv"])
+    assert argv[0].endswith("prlimit") and "--mount" in argv and "--net" in argv
+    assert argv[-1] == "document.docx"
+    assert any(part.endswith("/soffice") for part in argv)
+    assert any(part.endswith("/run-convert") for part in argv)
+    assert all("EVIL" not in str(part) for part in argv)
+    assert str(custom.resolve()) in hides
+    assert "/tmp" not in hides and "/" not in hides and "/private/tmp" not in hides
+    assert str(custom.resolve()) not in seen["wrapper"]
+    assert "/var/lib/integra-print" not in seen["wrapper"]
+    officeconv.shutil.which = fake_which
+    officeconv.subprocess.Popen = lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("soffice started"))
+    os.environ["STUDIO_DATA"] = "/tmp"
+    try:
+        exposed = officeconv.execute_office(good.getvalue(), "docx", "note.docx")
+    finally:
+        if previous is None:
+            os.environ.pop("STUDIO_DATA", None)
+        else:
+            os.environ["STUDIO_DATA"] = previous
+        officeconv.shutil.which = real_which
+        officeconv.subprocess.Popen = real_popen
+    assert exposed["ok"] is False and exposed["executed"] is False and exposed["code"] == "CONVERSION_FAILED"
     officeconv.shutil.which = lambda name: "/usr/bin/soffice" if name == "soffice" else None
     officeconv.subprocess.Popen = lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("soffice started"))
     try:
