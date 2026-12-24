@@ -28,8 +28,8 @@ if [ "$ROOT" != "/opt/integra-print" ]; then
 fi
 chown -R integra-print:integra-print /opt/integra-print
 if [ ! -x /opt/integra-print/.venv/bin/python ]; then
-  sudo -u integra-print python3 -m venv /opt/integra-print/.venv
-  sudo -u integra-print /opt/integra-print/.venv/bin/pip install --no-cache-dir -r /opt/integra-print/requirements.txt
+  # A minimal container has no sudo. The service user still owns the virtualenv.
+  su -s /bin/sh integra-print -c 'python3 -m venv /opt/integra-print/.venv && /opt/integra-print/.venv/bin/pip install --no-cache-dir -r /opt/integra-print/requirements.txt'
 fi
 install -m 0644 "$ROOT/packaging/systemd/integra-print-studio.service" /etc/systemd/system/integra-print-studio.service
 install -m 0644 "$ROOT/packaging/systemd/integra-print-mcp.service" /etc/systemd/system/integra-print-mcp.service
