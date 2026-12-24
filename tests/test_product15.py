@@ -130,10 +130,8 @@ def test_office_name_is_not_an_argument_and_zip_paths_are_refused():
     real_popen = officeconv.subprocess.Popen
 
     def fake_which(name: str):
-        if name == "soffice":
-            return "/usr/bin/soffice"
-        if name == "unshare":
-            return "/usr/bin/unshare"
+        if name in {"soffice", "unshare", "prlimit"}:
+            return "/usr/bin/" + name
         return None
 
     class FakeProc:
@@ -152,9 +150,11 @@ def test_office_name_is_not_an_argument_and_zip_paths_are_refused():
     finally:
         officeconv.shutil.which = real_which
         officeconv.subprocess.Popen = real_popen
-    assert converted["ok"] is True and converted["network_isolated"] is True
-    assert seen["argv"][0].endswith("unshare") and "--net" in seen["argv"]
+    assert converted["ok"] is True and converted["network_isolated"] is True and converted["mount_isolated"] is True
+    assert seen["argv"][0].endswith("prlimit") and "--mount" in seen["argv"] and "--net" in seen["argv"]
     assert seen["argv"][-1] == "document.docx"
+    assert any(part.endswith("/soffice") for part in seen["argv"])
+    assert any(part.endswith("/run-convert") for part in seen["argv"])
     assert all("EVIL" not in str(part) for part in seen["argv"])
     officeconv.shutil.which = lambda name: "/usr/bin/soffice" if name == "soffice" else None
     officeconv.subprocess.Popen = lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("soffice started"))

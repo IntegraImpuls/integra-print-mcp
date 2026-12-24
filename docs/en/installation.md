@@ -16,7 +16,7 @@ STUDIO_TRANSPORT=file STUDIO_HOST=127.0.0.1 .venv/bin/python -m studio.web
 
 Pillow stays pinned to 13.0.0. `pip-audit` reports CVE-2026-137940 until 13.1.0 is published on PyPI. The crash is in ImageMath, which this product does not call. The audit is not disabled. Waiting for that upstream release is the chosen fix. Removing Pillow would also remove barcode drawing, page preview and image import. An unreleased private wheel is not a fix.
 
-On Debian, `scripts/install-debian.sh` installs qpdf, Poppler and the loopback file-transport unit. `--with-office` also installs LibreOffice for local conversion. Conversion runs only under `unshare --user --net`. If `unshare` cannot create that namespace, the office file is refused and `soffice` is not started. `/etc/integra-print` stays root-owned. The script does not enable a physical printer.
+On Debian, `scripts/install-debian.sh` installs qpdf, Poppler and the loopback file-transport unit. `--with-office` also installs LibreOffice for local conversion. Conversion runs only under `prlimit` and `unshare --user --mount --net`. The mount namespace hides the service data, the install tree, `/etc/integra-print`, and home directories before `soffice` starts. If those tools cannot build that namespace, the office file is refused and `soffice` is not started. `/etc/integra-print` stays root-owned. The script does not enable a physical printer.
 
 `packaging/docker/compose.yml` builds the same file-transport image and publishes it only on `127.0.0.1:8088`.
 

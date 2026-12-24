@@ -23,6 +23,10 @@ if ! id integra-print >/dev/null 2>&1; then
 fi
 install -d -o integra-print -g integra-print -m 0750 /var/lib/integra-print
 install -d -o root -g integra-print -m 0750 /etc/integra-print
+if [ -e /etc/integra-print/studio.env ]; then
+  chown root:root /etc/integra-print/studio.env
+  chmod 0600 /etc/integra-print/studio.env
+fi
 if [ "$ROOT" != "/opt/integra-print" ]; then
   mkdir -p /opt/integra-print
   cp -a "$ROOT"/. /opt/integra-print/
