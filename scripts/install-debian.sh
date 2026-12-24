@@ -41,3 +41,4 @@ install -m 0644 "$ROOT/packaging/systemd/integra-print-mcp.service" /etc/systemd
 systemctl daemon-reload
 systemctl enable --now integra-print-studio.service
 echo "Studio listens on 127.0.0.1:8088 with file transport. Physical printing stays off."
+echo "Before enabling integra-print-mcp.service, make auth.json readable by user integra-print: root:integra-print mode 640, or owner integra-print mode 600. A root-owned mode 600 file is refused."

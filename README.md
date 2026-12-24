@@ -114,13 +114,15 @@ Tokens, keys and production databases do not belong in git. See [SECURITY.md](SE
 - Two label sizes are implemented: 100×50 mm and 75×120 mm.
 - Document search reads a JSON catalog you provide. Unless `PRINT_MCP_ALLOW_REAL=1`, only entries marked `"synthetic": true` are visible. A caller import keeps `synthetic` true for that reason and adds `source` `client_bytes`. The flag is not renamed.
 - PDF import accepts client bytes only. The MCP body limit is 12000000 bytes. `pdfguard` rejects a PDF larger than 8 MiB. The server does not fetch a URL.
-- External ERP connectors and multi-site fleets are not in 1.4.1. See [ROADMAP.md](ROADMAP.md).
+- External ERP connectors and multi-site fleets are not in 1.5.0. See [ROADMAP.md](ROADMAP.md).
 - PNG preview inside a chat client depends on that client. The exact server raster is on the confirmation page.
 - There is no claim of a partnership with OpenAI, TSC, Canon or any other vendor.
 
 ## Documentation
 
 - [Installation](docs/en/installation.md)
+- [Release notes](docs/en/release-notes.md)
+- [Limitations](docs/en/limitations.md)
 - [Install guide](docs/en/install.md)
 - [Upgrade from 1.3.0](docs/en/upgrade-from-1.3.0.md)
 - [MCP connect](docs/en/mcp-connect.md)

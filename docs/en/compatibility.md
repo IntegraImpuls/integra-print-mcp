@@ -8,7 +8,7 @@ Status words in this file are only VERIFIED, EXPERIMENTAL, PLANNED or UNSUPPORTE
 | MCP HTTP, 39 tools, version 1.5.0 | VERIFIED | Protocol tests against the file backend. The tool count did not change. |
 | qpdf plus pdfinfo acceptance | LOCAL | In-tree tests reject active content, encryption, a hidden object, and oversized parser output. A clean JavaScript file that `qpdf --check` accepts with exit 0 is refused. Independent review of the final tree is not closed, so this row is not VERIFIED. |
 | PDF preview via `pdftoppm` | VERIFIED | When `pdftoppm` is installed. The render-timeout test skips only if it is missing. |
-| Linux GitHub CI | EXPERIMENTAL | Run 51658916474 on the draft branch: the image job passed and the test job failed only at `pip-audit` on pillow 13.0.0 / CVE-2026-137940. The audit is not disabled. Pillow 13.1.0 is not on PyPI. |
+| Linux GitHub CI | EXPERIMENTAL | Run [51667077706](https://github.com/IntegraImpuls/integra-print-mcp/actions/runs/51667077706) on `53a6465`: unit tests, the secret scan and the image health check passed. The test job failed only at `pip-audit` on pillow 13.0.0 / CVE-2026-137940. Doc-link check was skipped after that failure and passed locally. The audit is not disabled. Pillow 13.1.0 is not on PyPI. |
 | CUPS | EXPERIMENTAL | Not called by the file-backend tests. |
 | USB printing | EXPERIMENTAL | Not called by the tests. |
 | Network printers | EXPERIMENTAL | Not called by the tests. |

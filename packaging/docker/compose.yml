@@ -1,4 +1,6 @@
 # File-transport stack. It does not mount USB devices and does not call a printer.
+# The image contains qpdf and Poppler. It does not install LibreOffice.
+# This file starts the studio only. Start the MCP process separately.
 services:
   studio:
     build:
