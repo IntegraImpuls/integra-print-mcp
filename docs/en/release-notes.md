@@ -14,7 +14,7 @@ This candidate is not a GitHub Release. The public tag on `main` remains v1.3.0.
 
 ## Install and upgrade
 
-Follow [installation.md](installation.md) and [upgrade.md](upgrade.md). A user who enables the Debian MCP unit must make `auth.json` readable by `integra-print`.
+Follow [installation.md](installation.md) and [upgrade.md](upgrade.md). A user who enables the Debian MCP unit must make `auth.json` readable by `integra-print`. Docker Compose publishes the studio on `127.0.0.1:8088` and allows the Docker bridge so that published port answers. It does not install LibreOffice and it does not start MCP.
 
 ## Known blocker
 

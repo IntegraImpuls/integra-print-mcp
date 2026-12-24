@@ -23,6 +23,16 @@ def main():
     assert SCOPES["print_execute"] == "print.execute"
     assert ip_allowed("127.0.0.1") is True
     assert ip_allowed("203.0.113.10") is False
+    assert ip_allowed("172.18.0.1") is False
+    compose = (ROOT / "packaging/docker/compose.yml").read_text()
+    assert '127.0.0.1:8088:8088' in compose
+    assert "0.0.0.0:8088" not in compose
+    assert "INTEGRA_PRINT_ALLOW: 172.16.0.0/12" in compose
+    os.environ["INTEGRA_PRINT_ALLOW"] = "172.16.0.0/12"
+    assert ip_allowed("172.18.0.1") is True
+    assert ip_allowed("10.0.0.46") is False
+    assert ip_allowed("203.0.113.10") is False
+    os.environ.pop("INTEGRA_PRINT_ALLOW", None)
     blocked = print_execute(Path(tempfile.mkdtemp()), {"confirmed": True, "print_token": "x"})
     assert blocked["ok"] is False
     assert blocked["sent"] is False

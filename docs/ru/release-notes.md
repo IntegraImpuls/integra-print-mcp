@@ -14,7 +14,7 @@
 
 ## Установка и обновление
 
-См. [installation.md](installation.md) и [upgrade.md](upgrade.md). Перед включением юнита MCP файл `auth.json` должен быть читаем пользователем `integra-print`.
+См. [installation.md](installation.md) и [upgrade.md](upgrade.md). Перед включением юнита MCP файл `auth.json` должен быть читаем пользователем `integra-print`. Docker Compose публикует студию на `127.0.0.1:8088` и разрешает мост Docker, чтобы этот порт отвечал. LibreOffice в образ не входит, процесс MCP файл compose не запускает.
 
 ## Известный блокер
 

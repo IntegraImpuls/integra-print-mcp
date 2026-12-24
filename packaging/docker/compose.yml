@@ -11,5 +11,8 @@ services:
       STUDIO_HOST: 0.0.0.0
       STUDIO_PORT: "8088"
       STUDIO_DATA: /tmp/integra-print
+      # Docker's userland proxy is the TCP peer (a 172.16/12 bridge address).
+      # The published port stays on the host loopback. This does not allow LAN.
+      INTEGRA_PRINT_ALLOW: 172.16.0.0/12
     ports:
       - "127.0.0.1:8088:8088"

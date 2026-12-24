@@ -4,6 +4,8 @@
 
 Not published. The public tag remains v1.3.0.
 
+- Docker Compose sets `INTEGRA_PRINT_ALLOW=172.16.0.0/12` and still publishes only `127.0.0.1:8088`. Without that bridge entry the studio answers 403 to the host, because the TCP peer is the Docker proxy.
+
 - A `javascript:`, `vbscript:`, or `file:` URI in the qpdf object graph is rejected, including a hex-encoded URI and a `/Next` chain. An ordinary `https` link is still accepted.
 - PDF acceptance uses `qpdf` together with `pdfinfo`. Exit 0 is required. A warning, an xref reconstruction, or a parser disagreement is a refusal. The stored print bytes are the qpdf rewrite. `sha256` is the original file and `print_sha256` is the rewrite. `pdfguard.py` remains a name-level check and is not the accept path.
 - `qpdf` and `poppler-utils` are installed by the CI job and the file-transport image.
