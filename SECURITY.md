@@ -1,6 +1,6 @@
 # Security policy
 
-Integra Print MCP 1.4.1 is a trusted-network service. It is not safe to publish on the open internet as shipped.
+Integra Print MCP 1.5.0 is a trusted-network service. It is not safe to publish on the open internet as shipped. 1.4.1 was not published.
 
 ## Report
 

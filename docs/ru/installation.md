@@ -12,6 +12,10 @@ STUDIO_TRANSPORT=file STUDIO_HOST=127.0.0.1 .venv/bin/python -m studio.web
 
 `GET http://127.0.0.1:8088/health` возвращает `"physical_print": false`.
 
+`PRINT_CONSENT_TTL_MINUTES` по умолчанию 20, допустимый диапазон 5–30. `PRINT_EXECUTE_GRACE_MINUTES` по умолчанию 10, допустимый диапазон 1–30. Кладите их в `/etc/integra-print/studio.env`, только если нужен другой срок. Неверное значение возвращается к значению по умолчанию.
+
+Pillow закреплён на 13.0.0. `pip-audit` сообщает CVE-2026-137940, пока 13.1.0 нет на PyPI. Продукт не вызывает ImageMath. Проверка не отключается. Выбранное решение — дождаться выпуска. Удаление Pillow убрало бы штрихкоды, предпросмотр и импорт изображений. Неопубликованное колесо исправлением не считается.
+
 Создайте `/etc/integra-print/auth.json` по `examples/auth.json.example` и токен скриптом `scripts/make-client.sh`. Права 600. Затем:
 
 ```sh

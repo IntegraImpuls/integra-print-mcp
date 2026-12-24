@@ -64,6 +64,10 @@ def test_multipage_text_and_png_import():
             "idempotency_key": "png-import",
         })
         assert imported["ok"] and imported["source"] == "client_bytes" and imported["mime"] == "application/pdf"
+        original = tmp / "imports" / "blobs" / f"{imported['sha256']}.bin"
+        printed = tmp / "imports" / "blobs" / f"{imported['print_sha256']}.pdf"
+        assert original.is_file() and printed.is_file()
+        assert not (tmp / "imports" / "blobs" / f"{imported['sha256']}.pdf").exists()
         first = base64.b64encode(b"abc").decode()
         second = base64.b64encode(b"def").decode()
         partial = dispatch("doc-test", "document_import", {
@@ -109,6 +113,43 @@ def test_operator_label_preview_does_not_write_tspl():
         assert list((tmp / "spool").glob("*.tspl")) == [] if (tmp / "spool").is_dir() else True
 
 
+def test_office_name_is_not_an_argument_and_zip_paths_are_refused():
+    import io
+    import zipfile
+    from studio import officeconv
+    bad = io.BytesIO()
+    with zipfile.ZipFile(bad, "w") as archive:
+        archive.writestr("../x.txt", "no")
+    refused = officeconv.execute_office(bad.getvalue(), "docx", "-env:UserInstallation=file:///tmp/x")
+    assert refused["ok"] is False and refused["code"] == "INVALID_OFFICE" and refused["executed"] is False
+    good = io.BytesIO()
+    with zipfile.ZipFile(good, "w") as archive:
+        archive.writestr("word/document.xml", "<p/>")
+    seen = {}
+    real_which = officeconv.shutil.which
+    real_run = officeconv.subprocess.run
+
+    def fake_which(name: str):
+        return "/usr/bin/soffice" if name == "soffice" else None
+
+    def fake_run(argv, **_kwargs):
+        seen["argv"] = list(argv)
+        out = Path(argv[argv.index("--outdir") + 1])
+        (out / "document.pdf").write_bytes(b"%PDF-1.4\n%\n")
+        return None
+
+    officeconv.shutil.which = fake_which
+    officeconv.subprocess.run = fake_run
+    try:
+        converted = officeconv.execute_office(good.getvalue(), "docx", "-env:EVIL")
+    finally:
+        officeconv.shutil.which = real_which
+        officeconv.subprocess.run = real_run
+    assert converted["ok"] is True and converted["network_isolated"] is False
+    assert seen["argv"][-1] == "document.docx"
+    assert all("EVIL" not in str(part) for part in seen["argv"])
+
+
 def test_confirm_page_has_english():
     assert language("en-US,en;q=0.8", "") == "en"
     assert language("", "ru") == "ru"
@@ -145,5 +186,6 @@ if __name__ == "__main__":
     test_text_conversion_strips_markup_and_office_does_not_spawn_without_soffice()
     test_multipage_text_and_png_import()
     test_operator_label_preview_does_not_write_tspl()
+    test_office_name_is_not_an_argument_and_zip_paths_are_refused()
     test_confirm_page_has_english()
     print("product15 ok")

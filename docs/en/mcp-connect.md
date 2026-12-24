@@ -1,6 +1,6 @@
 # MCP connect
 
-The endpoint is `POST /mcp` with one JSON-RPC body. Loopback is allowed until `INTEGRA_PRINT_ALLOW` adds CIDRs. The server name is `integra-print` and the version is `1.4.1`.
+The endpoint is `POST /mcp` with one JSON-RPC body. Loopback is allowed until `INTEGRA_PRINT_ALLOW` adds CIDRs. The server name is `integra-print` and the version is `1.5.0`.
 
 Create a bearer token with `scripts/make-client.sh`. The server stores only the SHA-256.
 

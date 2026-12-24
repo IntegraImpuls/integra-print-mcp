@@ -229,6 +229,7 @@ def _purge_imports(conn) -> int:
         root = data / "imports"
         if shared is None and _hex_name(digest, 64):
             _unlink_contained(root / "blobs" / f"{digest}.pdf", root / "blobs")
+            _unlink_contained(root / "blobs" / f"{digest}.bin", root / "blobs")
         if shared_print is None and print_sha != digest and _hex_name(print_sha, 64):
             _unlink_contained(root / "blobs" / f"{print_sha}.pdf", root / "blobs")
         preview = root / "preview"
@@ -1001,7 +1002,8 @@ def document_import(data: Path, args: dict) -> dict:
     if not _safe_id(doc_id):
         return _fail("Идентификатор документа отклонён.")
     root = _imports(data)
-    blob_path = root / "blobs" / f"{digest}.pdf"
+    original_suffix = ".pdf" if blob.startswith(b"%PDF-") else ".bin"
+    blob_path = root / "blobs" / f"{digest}{original_suffix}"
     print_path = root / "blobs" / f"{print_sha}.pdf"
     if blob_path.resolve().parent != (root / "blobs").resolve():
         return _fail("Путь импорта отклонён.")
@@ -1256,9 +1258,17 @@ def _pdf_from_bytes(blob: bytes, args: dict) -> dict:
         rgb[0].save(raw, format="PDF", save_all=True, append_images=rgb[1:], resolution=120.0)
         return {"ok": True, "data": raw.getvalue()}
     if converted.get("kind") == "image":
+        from studio.convert import MAX_IMAGE_PIXELS
+        previous_limit = Image.MAX_IMAGE_PIXELS
+        Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
         stream = io.BytesIO(converted["data"])
-        image = Image.open(stream)
-        image.load()
+        try:
+            image = Image.open(stream)
+            image.load()
+        except Image.DecompressionBombError:
+            return {"ok": False, "code": "IMAGE_TOO_LARGE", "error": "Изображение превышает допустимый размер."}
+        finally:
+            Image.MAX_IMAGE_PIXELS = previous_limit
         frame = image.convert("RGB")
         raw = io.BytesIO()
         frame.save(raw, format="PDF", resolution=120.0)
@@ -1368,9 +1378,10 @@ def document_delete(data: Path, args: dict) -> dict:
         conn.commit()
     root = _imports(data)
     if not others:
-        blob = root / "blobs" / f"{digest}.pdf"
-        if blob.is_file() and blob.resolve().parent == (root / "blobs").resolve():
-            blob.unlink()
+        for suffix in (".pdf", ".bin"):
+            blob = root / "blobs" / f"{digest}{suffix}"
+            if blob.is_file() and blob.resolve().parent == (root / "blobs").resolve():
+                blob.unlink()
     if print_sha and print_sha != digest and not others_print:
         printed = root / "blobs" / f"{print_sha}.pdf"
         if printed.is_file() and printed.resolve().parent == (root / "blobs").resolve():

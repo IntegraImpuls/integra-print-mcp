@@ -12,6 +12,8 @@ STUDIO_TRANSPORT=file STUDIO_HOST=127.0.0.1 .venv/bin/python -m studio.web
 
 `GET http://127.0.0.1:8088/health` returns `"physical_print": false`.
 
+`PRINT_CONSENT_TTL_MINUTES` defaults to 20 and is clamped to 5–30. `PRINT_EXECUTE_GRACE_MINUTES` defaults to 10 and is clamped to 1–30. Put them in `/etc/integra-print/studio.env` only when you need a different window. An invalid value falls back to the default.
+
 Pillow stays pinned to 13.0.0. `pip-audit` reports CVE-2026-137940 until 13.1.0 is published on PyPI. The crash is in ImageMath, which this product does not call. The audit is not disabled. Waiting for that upstream release is the chosen fix. Removing Pillow would also remove barcode drawing, page preview and image import. An unreleased private wheel is not a fix.
 
 On Debian, `scripts/install-debian.sh` installs qpdf, Poppler and the loopback file-transport unit. `--with-office` also installs LibreOffice for local conversion. The script does not enable a physical printer.

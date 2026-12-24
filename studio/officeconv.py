@@ -7,26 +7,32 @@ is absent the result is ``CONVERSION_UNAVAILABLE`` and nothing is spawned.
 """
 from __future__ import annotations
 
+import io
 import os
 import shutil
 import subprocess
 import tempfile
+import zipfile
 from pathlib import Path
 
-from studio.convert import MACRO_LOCKDOWN_XCU, _OFFICE_SUFFIX, _safe_leaf
+from studio.convert import MACRO_LOCKDOWN_XCU, _OFFICE_SUFFIX
 
 TIMEOUT_SECONDS = 45
 MAX_PDF_BYTES = 8 * 1024 * 1024
+MAX_UNCOMPRESSED = 32 * 1024 * 1024
 
 
 def execute_office(blob: bytes, kind: str, display_name: str = "") -> dict:
+    del display_name
     suffix = _OFFICE_SUFFIX.get(kind)
     if suffix is None or not blob.startswith(b"PK\x03\x04"):
         return _fail("INVALID_OFFICE", "Office bytes are not a supported zip container.")
+    if not _zip_is_bounded(blob):
+        return _fail("INVALID_OFFICE", "Office archive is not a bounded zip. It was not opened.")
     soffice = shutil.which("soffice")
     if not soffice:
         return _fail("CONVERSION_UNAVAILABLE", "LibreOffice soffice is not installed.")
-    leaf = _safe_leaf(display_name or ("document" + suffix), suffix)
+    leaf = "document" + suffix
     try:
         pdf = _run(soffice, blob, leaf)
     except subprocess.TimeoutExpired:
@@ -99,6 +105,25 @@ def _run(soffice: str, blob: bytes, leaf: str) -> bytes:
         if len(produced) != 1:
             return b""
         return produced[0].read_bytes()
+
+
+def _zip_is_bounded(blob: bytes) -> bool:
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(blob))
+    except zipfile.BadZipFile:
+        return False
+    total = 0
+    for info in archive.infolist():
+        name = info.filename.replace("\\", "/")
+        parts = [part for part in name.split("/") if part not in ("", ".")]
+        if not parts or any(part == ".." for part in parts) or name.startswith("/"):
+            return False
+        if info.file_size < 0 or info.file_size > MAX_UNCOMPRESSED:
+            return False
+        total += info.file_size
+        if total > MAX_UNCOMPRESSED:
+            return False
+    return True
 
 
 def _fail(code: str, message: str) -> dict:
