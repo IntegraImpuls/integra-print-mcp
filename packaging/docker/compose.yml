@@ -1,5 +1,6 @@
 # File-transport stack. Neither service receives a USB device or calls a printer.
 # Office conversion stays on the native host install; this image has no LibreOffice.
+name: integra-print
 services:
   studio:
     build:

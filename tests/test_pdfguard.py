@@ -328,7 +328,9 @@ def test_object_hidden_in_a_stream_is_rejected():
     assert _stream_hides(b"5 0%pad\nobj\n" + action + b"endobj\n") in {"PDF_INVALID", "PDF_ACTIVE_CONTENT"}
     assert _stream_hides(b"5 0 obj\n" + action, b"BT (Hi) Tj ET\n") in {"PDF_INVALID", "PDF_ACTIVE_CONTENT"}
     assert _stream_hides(b"+5 +0 obj\n" + action, b"BT (Hi) Tj ET\n") in {"PDF_INVALID", "PDF_ACTIVE_CONTENT"}
-    assert _stream_hides(b"5+0 obj\n" + action, b"BT (Hi) Tj ET\n") == "PDF_ACTIVE_CONTENT"
+    # qpdf versions reject this malformed record at different stages.
+    # Both codes deny import; success or an unavailable parser must fail.
+    assert _stream_hides(b"5+0 obj\n" + action, b"BT (Hi) Tj ET\n") in {"PDF_INVALID", "PDF_ACTIVE_CONTENT"}
     assert _stream_hides(b"5-0 obj\n" + action, b"BT (Hi) Tj ET\n") in {"PDF_INVALID", "PDF_ACTIVE_CONTENT"}
     assert _stream_hides(b"+5+0 obj\n" + action, b"BT (Hi) Tj ET\n") in {"PDF_INVALID", "PDF_ACTIVE_CONTENT"}
     assert _stream_hides_without_length(b"+5 +0 obj\n" + action) in {"PDF_INVALID", "PDF_ACTIVE_CONTENT"}

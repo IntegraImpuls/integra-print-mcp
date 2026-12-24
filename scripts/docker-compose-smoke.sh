@@ -45,11 +45,18 @@ body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": 
     "clientInfo": {"name": "compose-smoke", "version": "1"}
 }}).encode()
 
-try:
-    urllib.request.urlopen(urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}), timeout=5)
-    raise AssertionError("MCP accepted a request without a bearer token")
-except urllib.error.HTTPError as e:
-    assert e.code == 401, f"expected unauthenticated MCP 401, got {e.code}"
+# The Studio health check runs before the MCP container starts.
+for attempt in range(30):
+    try:
+        urllib.request.urlopen(urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}), timeout=3)
+        raise AssertionError("MCP accepted a request without a bearer token")
+    except urllib.error.HTTPError as e:
+        assert e.code == 401, f"expected unauthenticated MCP 401, got {e.code}"
+        break
+    except OSError:
+        if attempt == 29:
+            raise
+        time.sleep(1)
 
 request = urllib.request.Request(url, data=body, headers={
     "Content-Type": "application/json",

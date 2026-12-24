@@ -13,7 +13,7 @@ sudo chmod 400 /absolute/path/auth.json
 
 Compose mounts the file as a read-only secret at `/run/integra-print/auth.json` in MCP. The file contains token hashes, not bearer tokens.
 
-Set `PRINT_MCP_AUTH_FILE` to the absolute path of that existing file and start the services from the repository's `public` directory:
+Set `PRINT_MCP_AUTH_FILE` to the absolute path of that existing file and start the services from the repository root:
 
 ```sh
 export PRINT_MCP_AUTH_FILE=/absolute/path/auth.json
