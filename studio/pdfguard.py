@@ -85,6 +85,8 @@ def _skip_streams(blob: bytes) -> tuple[bytes, list[bytes]]:
             end = _find_keyword(blob, data_at, b"endstream")
             if end < 0:
                 raise PdfGateError("PDF_INVALID", "Поток PDF оборван.")
+            if _hidden_object(blob, data_at, end):
+                raise PdfGateError("PDF_INVALID", "Длина потока PDF прячет следующий объект.")
             parts.append(blob[index:found])
             if objstm:
                 objects.append(_object_stream(filters, blob[data_at:end], strip_eol=True))
@@ -162,6 +164,8 @@ def _skip_pdf_gap(blob: bytes, pos: int, end: int) -> int:
 
 
 def _pdf_int(blob: bytes, pos: int, end: int) -> int | None:
+    if pos < end and blob[pos] in b"+-":
+        pos += 1
     if pos >= end or not 48 <= blob[pos] <= 57:
         return None
     stop = pos + 1
@@ -209,7 +213,10 @@ def _hidden_object(blob: bytes, data_at: int, data_end: int) -> bool:
         pos = at + 9
     pos = data_at
     while pos < data_end:
-        if 48 <= blob[pos] <= 57 and (pos == data_at or blob[pos - 1] not in b"0123456789"):
+        signed = blob[pos] in b"+-" and pos + 1 < data_end and 48 <= blob[pos + 1] <= 57
+        digit = 48 <= blob[pos] <= 57
+        prev_ok = pos == data_at or blob[pos - 1] not in b"0123456789+-"
+        if (digit or signed) and prev_ok:
             after_num = _pdf_int(blob, pos, data_end)
             if after_num is not None:
                 gap = _skip_pdf_gap(blob, after_num, data_end)

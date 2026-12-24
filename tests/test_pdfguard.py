@@ -165,6 +165,32 @@ def _stream_hides(body: bytes, prefix: bytes = b"") -> str:
     return _reject_pdf(b"".join(chunks))[1]
 
 
+def _stream_hides_without_length(body: bytes) -> str:
+    chunks = [b"%PDF-1.4\n"]
+    offsets = {}
+
+    def put(num, item):
+        offsets[num] = sum(len(part) for part in chunks)
+        chunks.append(b"%d 0 obj\n%s\nendobj\n" % (num, item))
+
+    put(1, b"<< /Type /Catalog /Pages 2 0 R /OpenAction 5 0 R >>")
+    put(2, b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>")
+    put(3, b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents 4 0 R >>")
+    offsets[4] = sum(len(part) for part in chunks)
+    header = b"4 0 obj\n<< >>\nstream\n"
+    chunks.append(header)
+    offsets[5] = offsets[4] + len(header)
+    chunks.append(body + b"endstream\nendobj\n")
+    xref_at = sum(len(part) for part in chunks)
+    lines = [b"0000000000 65535 f \n"]
+    for num in range(1, 6):
+        lines.append(b"%010d 00000 n \n" % offsets[num])
+    chunks.append(
+        b"xref\n0 6\n" + b"".join(lines) + b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % xref_at
+    )
+    return _reject_pdf(b"".join(chunks))[1]
+
+
 def test_object_hidden_in_a_stream_is_rejected():
     action = b"<< /S /JavaScript /JS (hello) >>\n"
     gap = b"\n%pad\n" * 6
@@ -175,6 +201,8 @@ def test_object_hidden_in_a_stream_is_rejected():
     assert _stream_hides(b"5\x000\x00obj\n" + action + b"endobj\n") == "PDF_INVALID"
     assert _stream_hides(b"5 0%pad\nobj\n" + action + b"endobj\n") == "PDF_INVALID"
     assert _stream_hides(b"5 0 obj\n" + action, b"BT (Hi) Tj ET\n") == "PDF_INVALID"
+    assert _stream_hides(b"+5 +0 obj\n" + action, b"BT (Hi) Tj ET\n") == "PDF_INVALID"
+    assert _stream_hides_without_length(b"+5 +0 obj\n" + action) == "PDF_INVALID"
     assert _stream_hides(b"q 5 0 obj\nBT (Hi) Tj ET\n") == ""
     assert _stream_hides(b"/Span << /Lang (ru) >> BDC\n") == ""
 
