@@ -62,7 +62,7 @@ def _office_bytes(kind: str) -> bytes:
             "_rels/.rels": '''<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>''',
             "ppt/presentation.xml": '''<?xml version="1.0"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="9144000" cy="5143500"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>''',
             "ppt/_rels/presentation.xml.rels": '''<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>''',
-            "ppt/slides/slide1.xml": '''<?xml version="1.0"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr><p:sp><p:nvSpPr><p:cNvPr id="2" name="Synthetic sample"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Synthetic format acceptance sample</a:t></a:r><a:endParaRPr lang="en-US"/></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>''',
+            "ppt/slides/slide1.xml": '''<?xml version="1.0"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr><p:sp><p:nvSpPr><p:cNvPr id="2" name="Synthetic sample"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="600000" y="700000"/><a:ext cx="7700000" cy="1700000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr sz="2400"/><a:t>Synthetic format acceptance sample</a:t></a:r><a:endParaRPr lang="en-US"/></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>''',
         })
     if kind in {"odt", "ods"}:
         office_ns = "urn:oasis:names:tc:opendocument:xmlns:office:1.0"
@@ -96,7 +96,7 @@ def sample(kind: str) -> tuple[bytes, str]:
     if kind in {"png", "jpg"}:
         return _image_bytes(kind), {"png": "image/png", "jpg": "image/jpeg"}[kind]
     if kind == "txt":
-        return b"Synthetic format acceptance sample\nSecond line.", "text/plain"
+        return "Тест печати\nSynthetic format acceptance sample\nSecond line.".encode(), "text/plain"
     office_types = {
         "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -189,6 +189,16 @@ def run() -> dict:
         _need(status.get("ok") is True and status.get("status") == "accepted_file", f"{kind} status mismatch: {status}")
         history = dispatch(actor, "print_history", {})
         _need(history.get("ok") is True and any(row.get("id") == job_id and row.get("status") == "accepted_file" for row in history.get("jobs", [])), f"{kind} history missing accepted file: {history}")
+        from PIL import Image
+        for raster in [io.BytesIO(preview_bytes), spool]:
+            with Image.open(raster) as image:
+                low, high = image.convert("L").getextrema()
+                _need(high - low > 40, f"{kind} blank page")
+        if kind in {"docx", "xlsx", "pptx", "odt", "ods"}:
+            import subprocess
+            pdf = data / "imports" / "blobs" / (imported["print_sha256"] + ".pdf")
+            text = subprocess.check_output(["pdftotext", str(pdf), "-"], timeout=10)
+            _need(b"Synthetic" in text, f"{kind} lost sample text")
         spool_size = spool.stat().st_size
         duplicate = dispatch(actor, "print_execute", {"job_id": job_id, "idempotency_key": key})
         _need(duplicate.get("duplicate") is True and duplicate.get("status") == "accepted_file", f"{kind} duplicate execute mismatch: {duplicate}")

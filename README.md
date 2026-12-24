@@ -10,6 +10,8 @@
 
 The file transport is the safe way to explore the project: it writes jobs to disk and never calls a printer. Physical printing requires an operator configured backend and approval for the exact prepared job. A chat message or `confirmed=true` is not approval. See [the confirmation flow](docs/en/confirmation.md).
 
+> This branch is an unreleased candidate. [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) blocks release. For candidate testing use `git clone --branch rc/1.4.1 https://github.com/IntegraImpuls/integra-print-mcp.git` and enter `integra-print-mcp`. A fresh database contains 59 templates across two media sizes.
+
 ## What can I do with Integra Print MCP?
 
 Ask your assistant to “Create an A4 page from this text”, “Design three 100×50 mm labels”, “Show the batch and total copies before printing” or “Check my last job”. Start with the [visual editor](docs/en/editor.md) and review every layout before approving a batch. For spreadsheets, a separate client must extract rows before creating individual barcode labels.
