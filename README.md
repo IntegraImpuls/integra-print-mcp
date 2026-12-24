@@ -122,6 +122,7 @@ Tokens, keys and production databases do not belong in git. See [SECURITY.md](SE
 
 - [Installation](docs/en/installation.md)
 - [Release notes](docs/en/release-notes.md)
+- [SBOM](SBOM.md)
 - [Limitations](docs/en/limitations.md)
 - [Install guide](docs/en/install.md)
 - [Upgrade from 1.3.0](docs/en/upgrade-from-1.3.0.md)

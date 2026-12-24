@@ -122,6 +122,7 @@ PRINT_MCP_AUTH=/etc/integra-print/auth.json \
 
 - [Установка](docs/ru/installation.md)
 - [Примечания к выпуску](docs/ru/release-notes.md)
+- [Состав поставки](SBOM.md)
 - [Ограничения](docs/ru/limitations.md)
 - [Обновление с 1.3.0](docs/ru/upgrade-from-1.3.0.md)
 - [Партия](docs/ru/batch.md)
