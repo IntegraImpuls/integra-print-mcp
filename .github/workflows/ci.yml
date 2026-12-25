@@ -27,6 +27,7 @@ jobs:
           for test in tests/test_*.py scripts/smoke_file_backend.py; do
             .venv/bin/python "$test"
           done
+      - run: python3 admin/test_admin.py
       - run: .venv/bin/python scripts/check_ai_index.py
       - run: .venv/bin/python scripts/check_doc_links.py
   integrity:

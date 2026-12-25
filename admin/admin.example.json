@@ -1,0 +1,20 @@
+{
+  "services": ["integra-print-mcp.service", "integra-print-studio.service"],
+  "hook_timeout": 120,
+  "runtime_python": "/opt/integra-print/venv/bin/python",
+  "dependency_mode": "pip",
+  "paths": {
+    "current": "/opt/integra-print/current",
+    "releases": "/opt/integra-print/releases",
+    "data": "/var/lib/integra-print",
+    "backups": "/var/backups/integra-print",
+    "state": "/var/lib/integra-print-admin/history.jsonl",
+    "lock": "/run/integra-print-admin.lock"
+  },
+  "hooks": {
+    "preflight": ["/usr/local/libexec/integra-print/preflight"],
+    "backup": ["/usr/local/libexec/integra-print/backup"],
+    "active_jobs": ["/usr/local/libexec/integra-print/active-jobs"],
+    "health": ["/usr/local/libexec/integra-print/health"]
+  }
+}

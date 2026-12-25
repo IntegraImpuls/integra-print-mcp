@@ -7,6 +7,7 @@
 - [Русский README](README.ru.md): обзор и локальный запуск
 - [AI and agent documentation](docs/ai/README.md): curated project references and agent guidance
 - [Installation](docs/en/installation.md): service setup
+- [Managed systemd releases](docs/en/managed-updates.md): optional release switching, checks, and rollback
 - [MCP tools](docs/en/mcp-tools.md): tool reference
 - [Tool catalog](docs/mcp-tools.json): machine-readable MCP tools
 - [Compatibility](docs/en/compatibility.md): verified, experimental, planned, and unsupported areas

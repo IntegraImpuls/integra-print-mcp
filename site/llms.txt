@@ -10,6 +10,7 @@ Russian page: https://integraimpuls.github.io/integra-print-mcp/ru/
 - [English quickstart and overview](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/README.md)
 - [Russian quickstart and overview](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/README.ru.md)
 - [Installation](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/installation.md)
+- [Managed systemd releases](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/managed-updates.md)
 - [MCP client setup](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/mcp-clients.md)
 - [MCP tool reference](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/mcp-tools.md)
 - [Machine-readable tool catalog](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/mcp-tools.json)
