@@ -32,10 +32,10 @@ PDF acceptance in 1.5.0 uses the operator-installed qpdf and Poppler tools; neit
 | PT Sans, PT Serif | ParaType | SIL OFL 1.1 |
 | Noto Sans | Google | SIL OFL 1.1 |
 | Roboto | Google | Apache-2.0 |
-| Liberation Sans, Serif, Mono | Red Hat | SIL OFL 1.1 |
+| Liberation Sans, Sans Narrow, Serif, Mono | Red Hat and Oracle | [GPLv2 with Liberation exceptions](static/fonts/LIBERATION-LICENSE.txt) |
 | DejaVu Sans, Serif, Mono | DejaVu | DejaVu license, based on Bitstream Vera, bundling allowed |
 
-See static/fonts/LICENSES.txt and static/fonts/OFL-1.1.txt. The OFL fonts are unmodified. Do not remove the copyright names from the font files. Do not sell the font files by themselves.
+See [font notices and corresponding source](static/fonts/LICENSES.txt), [GPLv2](static/fonts/GPL-2.txt) and static/fonts/OFL-1.1.txt. The OFL fonts are unmodified. Do not remove the copyright names from the font files. Do not sell the font files by themselves.
 
 ## Not included
 
