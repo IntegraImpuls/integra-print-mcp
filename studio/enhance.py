@@ -1014,8 +1014,11 @@ def document_import(data: Path, args: dict) -> dict:
         os.chmod(print_path, 0o640)
     pages = decision.pages
 
+    # Same input and actor share a document ID. Only clean up this attempt.
+    attempt = uuid.uuid4().hex
+
     def _drop_import_blobs() -> None:
-        for partial in (root / "preview").glob(doc_id + "-[0-9]*.png"):
+        for partial in (root / "preview").glob(attempt + "-[0-9]*.png"):
             partial.unlink(missing_ok=True)
         with connect(data) as conn:
             used_original = conn.execute(
@@ -1037,7 +1040,7 @@ def document_import(data: Path, args: dict) -> dict:
     if not tool:
         _drop_import_blobs()
         return _fail("Предпросмотр PDF на этом компьютере недоступен. Импорт не сохранён.", status="FAILED", error_code="PDF_SANITIZATION_FAILED")
-    prefix = root / "preview" / doc_id
+    prefix = root / "preview" / attempt
     try:
         from studio.qpdfgate import render_preview
         render_preview(
@@ -1050,7 +1053,7 @@ def document_import(data: Path, args: dict) -> dict:
     except (OSError, subprocess.SubprocessError):
         _drop_import_blobs()
         return _fail("Страницы PDF не разобраны. Файл не сохранён.", status="FAILED", error_code="PDF_SANITIZATION_FAILED")
-    written = sorted((root / "preview").glob(doc_id + "-[0-9]*.png"))
+    written = sorted((root / "preview").glob(attempt + "-[0-9]*.png"))
     if len(written) != pages or not 1 <= pages <= MAX_PAGES:
         _drop_import_blobs()
         for path in written:
