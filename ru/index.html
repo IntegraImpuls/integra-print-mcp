@@ -19,20 +19,22 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#162d42">
   <script type="application/ld+json">
-  {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Integra Print MCP","applicationCategory":"DeveloperApplication","operatingSystem":"Linux","description":"Автономная студия печати и MCP-сервер для подготовки этикеток и документов с подтверждением человека.","license":"https://www.apache.org/licenses/LICENSE-2.0","url":"https://integraimpuls.github.io/integra-print-mcp/ru/","codeRepository":"https://github.com/IntegraImpuls/integra-print-mcp","inLanguage":"ru"}
+  {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Integra Print MCP","applicationCategory":"DeveloperApplication","operatingSystem":"Linux","softwareVersion":"1.5.0","downloadUrl":"https://github.com/IntegraImpuls/integra-print-mcp/releases/latest","description":"Автономная студия печати и MCP-сервер для подготовки этикеток и документов с подтверждением человека.","license":"https://www.apache.org/licenses/LICENSE-2.0","url":"https://integraimpuls.github.io/integra-print-mcp/ru/","codeRepository":"https://github.com/IntegraImpuls/integra-print-mcp","inLanguage":"ru"}
   </script>
 </head>
 <body>
   <header class="topbar"><a class="brand" href="./">Integra Print MCP</a><nav aria-label="Язык"><a href="../" lang="en">English</a><a href="./" lang="ru" aria-current="page">Русский</a></nav></header>
   <main>
-    <p>Документация кандидата 1.5.0. Выпуск отложен из-за уязвимости Pillow. Стабильная версия — 1.3.0. <a href="https://github.com/advisories/GHSA-rr9w-vmjp-9cg9">CVE-2026-137940</a></p>
+    <p>Версия 1.5.0 использует Pillow 13.0.0, для которого сообщается об уязвимости. Исключение CI ограничено этой находкой и истекает 2027-02-01; см. SECURITY.md и примечания к выпуску. <a href="https://github.com/advisories/GHSA-rr9w-vmjp-9cg9">CVE-2026-137940</a></p>
     <section class="hero">
       <p class="eyebrow">Автономная установка · Открытый исходный код · Model Context Protocol</p>
       <h1>Подготовьте задание. Подтверждение остаётся за человеком.</h1>
       <p class="lead">Integra Print MCP объединяет браузерную студию этикеток и MCP-сервер для подготовки этикеток и документов. Начните с файлового режима: он записывает задания на диск и не обращается к принтеру.</p>
-      <div class="actions"><a class="button primary" href="https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/README.ru.md">Краткое руководство</a><a class="button" href="https://github.com/IntegraImpuls/integra-print-mcp">Исходный код на GitHub</a></div>
+      <div class="actions"><a class="button primary" href="https://github.com/IntegraImpuls/integra-print-mcp/releases/latest">Скачать последний выпуск</a><a class="button" href="https://github.com/IntegraImpuls/integra-print-mcp">Исходный код на GitHub</a></div>
       <p class="callout"><strong>Для физической печати оператор отдельно настраивает транспорт и подтверждает именно подготовленное задание.</strong> Реплика в чате и <code>confirmed=true</code> не разрешают печать.</p>
     </section>
+
+    <p>Бесплатное использование, изменение и распространение по <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache-2.0</a> при соблюдении условий лицензии. Для сторонних компонентов действуют собственные уведомления.</p>
 
     <section aria-labelledby="features-title">
       <h2 id="features-title">Возможности</h2>
@@ -45,7 +47,7 @@
 
     <section aria-labelledby="start-title">
       <h2 id="start-title">Локальный запуск</h2>
-      <p>Python 3.10 или новее. Из каталога клонированного репозитория:</p>
+      <p>Python 3.11 или новее. Из каталога клонированного репозитория:</p>
       <pre><code>python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 STUDIO_TRANSPORT=file STUDIO_HOST=127.0.0.1 \
@@ -56,14 +58,14 @@ STUDIO_TRANSPORT=file STUDIO_HOST=127.0.0.1 \
     <section aria-labelledby="docs-title">
       <h2 id="docs-title">Документация</h2>
       <ul class="link-list">
-        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/ru/installation.md">Установка и настройка службы</a></li>
-        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/ru/mcp-clients.md">Настройка MCP-клиента</a></li>
-        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/ru/mcp-tools.md">Инструменты MCP</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/mcp-tools.json">машиночитаемый каталог</a></li>
-        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/ru/confirmation.md">Подтверждение</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/ru/physical-acceptance.md">Физическая приёмка</a></li>
-        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/ru/compatibility.md">Матрица совместимости</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/ru/limitations.md">Ограничения</a></li>
-        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/ru/backup.md">Резервная копия</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/ru/restore.md">Восстановление</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/ru/diagnostics.md">Диагностика</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/installation.md">Установка и настройка службы</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/mcp-clients.md">Настройка MCP-клиента</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/mcp-tools.md">Инструменты MCP</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/mcp-tools.json">машиночитаемый каталог</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/confirmation.md">Подтверждение</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/physical-acceptance.md">Физическая приёмка</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/compatibility.md">Матрица совместимости</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/limitations.md">Ограничения</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/backup.md">Резервная копия</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/restore.md">Восстановление</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/diagnostics.md">Диагностика</a></li>
       </ul>
-      <p>Перед публикацией сервиса за пределами loopback прочитайте <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/SECURITY.md">правила безопасности</a>. Примеры оборудования не являются списком сертифицированных устройств.</p>
+      <p>Перед публикацией сервиса за пределами loopback прочитайте <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/SECURITY.md">правила безопасности</a>. Также см. <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ru/release-notes.md">примечания к выпуску 1.5.0</a>, <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/SBOM.md">SBOM</a> и <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/THIRD_PARTY_NOTICES.md">уведомления о сторонних компонентах</a>. Примеры оборудования не являются списком сертифицированных устройств.</p>
     </section>
   </main>
   <footer><span>Разработчик — «Интегра Импульс» · Apache-2.0</span><nav aria-label="Ссылки на проект"><a href="https://github.com/IntegraImpuls/integra-print-mcp">Репозиторий</a><a href="https://github.com/IntegraImpuls/integra-print-mcp/issues">Обсуждения и ошибки</a><a href="../llms.txt">llms.txt</a></nav></footer>
