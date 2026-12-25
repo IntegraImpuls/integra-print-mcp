@@ -7,21 +7,23 @@ Russian page: https://integraimpuls.github.io/integra-print-mcp/ru/
 
 ## Project and guides
 
-- [English quickstart and overview](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/README.md)
-- [Russian quickstart and overview](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/README.ru.md)
-- [Installation](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/en/installation.md)
-- [MCP client setup](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/en/mcp-clients.md)
-- [MCP tool reference](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/en/mcp-tools.md)
-- [Machine-readable tool catalog](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/mcp-tools.json)
-- [Compatibility matrix](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/en/compatibility.md)
-- [Security model](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/security/model.md)
-- [Confirmation flow](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/en/confirmation.md)
-- [Limitations](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/en/limitations.md)
-- [Backup](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/en/backup.md) · [Restore](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/en/restore.md)
-- [Troubleshooting](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/en/troubleshooting.md)
+- [English quickstart and overview](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/README.md)
+- [Russian quickstart and overview](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/README.ru.md)
+- [Installation](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/installation.md)
+- [MCP client setup](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/mcp-clients.md)
+- [MCP tool reference](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/mcp-tools.md)
+- [Machine-readable tool catalog](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/mcp-tools.json)
+- [Compatibility matrix](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/compatibility.md)
+- [Security model](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/security/model.md)
+- [Confirmation flow](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/confirmation.md)
+- [Limitations](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/limitations.md)
+- [Backup](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/backup.md) · [Restore](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/restore.md)
+- [Troubleshooting](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/troubleshooting.md)
 - [Source repository](https://github.com/IntegraImpuls/integra-print-mcp)
 
-## Candidate 1.5.0 (unreleased)
+## Version 1.5.0
 
-- [Generated tool index](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/ai/index.json)
-- [Compose](https://github.com/IntegraImpuls/integra-print-mcp/blob/rc/1.4.1/docs/docker-compose.md)
+Pillow 13.0.0 matches [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). The CI exception covers only this finding and expires 2027-02-01; this is not a clean audit. Product source does not call PIL.ImageMath, which does not resolve the advisory. The distribution is free under Apache-2.0, with third-party licenses preserved.
+
+- [Generated tool index](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/ai/index.json)
+- [Compose](https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/docker-compose.md)

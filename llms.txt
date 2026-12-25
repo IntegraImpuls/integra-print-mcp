@@ -1,6 +1,7 @@
 # Integra Print MCP
 
-> Self-hosted print studio and MCP server for preparing labels and documents with human approval before physical jobs.
+> Integra Print MCP 1.5.0: self-hosted print studio and MCP server for preparing labels and documents with human approval before physical jobs.
+> Pillow 13.0.0 matches [CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). The CI exception covers only this finding and expires 2027-02-01; this is not a clean audit. The product does not call PIL.ImageMath. Distributed at no charge under Apache-2.0; third-party terms apply.
 
 - [README](README.md): overview and local file-mode quickstart
 - [Русский README](README.ru.md): обзор и локальный запуск

@@ -2,7 +2,7 @@
 
 This roadmap records areas of planned work, not delivery dates. Shipped behavior and current support status are described in [CHANGELOG.md](CHANGELOG.md) and the [compatibility matrix](docs/en/compatibility.md).
 
-## 1.5 — External document providers
+## Future work — External document providers
 
 - Define a provider interface.
 - Evaluate separate adapters for ERP, CRM, archives, and accounting systems.

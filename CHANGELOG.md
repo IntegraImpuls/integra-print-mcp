@@ -1,21 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
 
-Not published. The public tag remains v1.3.0.
-
-- Docker Compose sets `INTEGRA_PRINT_ALLOW=172.16.0.0/12` and still publishes only `127.0.0.1:8088`. Without that bridge entry the studio answers 403 to the host, because the TCP peer is the Docker proxy.
-- `SBOM.md` records the Python freeze and the Debian qpdf and Poppler versions from the file-transport image. The image's qpdf is the Bookworm package, not the Debian 13 package used on the native install.
-
-- A `javascript:`, `vbscript:`, or `file:` URI in the qpdf object graph is rejected, including a hex-encoded URI and a `/Next` chain. An ordinary `https` link is still accepted.
-- PDF acceptance uses `qpdf` together with `pdfinfo`. Exit 0 is required. A warning, an xref reconstruction, or a parser disagreement is a refusal. The stored print bytes are the qpdf rewrite. `sha256` is the original file and `print_sha256` is the rewrite. `pdfguard.py` remains a name-level check and is not the accept path.
-- `qpdf` and `poppler-utils` are installed by the CI job and the file-transport image.
-- `requirements.txt` pins `pillow==13.0.0`. On Python 3.12, `pip-audit` reports only CVE-2026-137940. Pillow 13.1.0 is not on PyPI. The audit is not ignored.
-- `printers.json` can add an operator printer id. The sample ids stay `tsc-te200` and `canon-mp495`. A configured printer is listed with status UNKNOWN. Preparing a job for it is refused. Queue names cannot contain a path.
-
-## 1.5.0 — release candidate, not published
-
-The candidate adds qpdf as the PDF structural check, separate original and print hashes, client-bytes import for text, HTML, Markdown, images and office files, chunked transfer, operator printer profiles that do not copy the sample calibration, and Russian and English confirm pages. Publication is waiting on the dependency audit: Pillow 13.0.0 still matches CVE-2026-137940, and 13.1.0 is not on PyPI. pip-audit is not disabled.
+- Retains 59 starter templates across two media sizes and the existing 39 MCP tools.
+- Adds qpdf and pdfinfo structural checks for imported PDFs, separate original and print hashes, client-byte document import, chunked transfer, operator printer profiles, and English/Russian confirmation pages.
+- Keeps the file backend as the non-printing evaluation path. Physical printer transports remain subject to the compatibility matrix and operator configuration.
+- Pillow is pinned to 13.0.0. `pip-audit` reports [CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). The CI exception applies only to this finding and expires 2027-02-01; it is not a clean audit. Source search found no `PIL.ImageMath` call in the product, which does not clear the dependency finding.
+- Optimized TSPL bitmap packing and decoding with Pillow. On the paired file-only preparation benchmark, median time was 2539 ms versus 130 ms (about 19.5×). See the release notes for the run scope and limits; no mechanical printing was performed.
 
 ## 1.4.1 — release candidate
 

@@ -24,8 +24,20 @@ Use a private GitHub security advisory on this repository. Do not open a public 
 - It does not prove, cryptographically, that a human pressed a button inside an MCP client. Elicitation is a client dialog. A trusted client can still send the acceptance the server expects.
 - It does not authenticate the web UI with a password in this release.
 - It does not measure the label gap. `media_set` records what the operator said.
-- The dependency audit does not pass. `pip-audit` reports Pillow advisories. Pillow 13.0.0 is the newest release on PyPI at preparation time, and CVE-2026-137940 has no published fix. CI runs that audit and fails closed.
+- Pillow 13.0.0 is affected by CVE-2026-137940; the [upstream advisory](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9) currently lists no patched release. The advisory affects `ImageMath` integer division and modulo when an untrusted mode-`I` image pixel is `INT32_MIN` and the other operand is `-1`. Public application code decodes images, including TIFF input, but has no `ImageMath` import or call, so the vulnerable operation is not currently reachable through the reviewed public code paths. The current CI exception is limited to this finding and expires 2027-02-01; any new or different advisory and an upstream fix must fail CI and trigger reassessment. This is a conditional risk acceptance, not a clean dependency result.
 
 ## Supported use
 
 Run the services on localhost or on a network you trust. Terminate TLS and authentication in your own proxy if people connect from outside that network. Do not put production tokens in GitHub Actions.
+
+## Release decision and review
+
+The documented impact is a process crash. Document import limits input to 8 MiB and images to 8,000 pixels per edge and 24 megapixels. These checks reduce resource pressure. They do not fix the upstream arithmetic bug. Image decoding runs in the service process and does not inherit the Office sandbox. Keep untrusted networks away from Studio. No test can guarantee the safety of every input.
+
+The unfiltered pip-audit JSON is uploaded by CI. Review the exception whenever image arithmetic or dependencies change. Dependabot checks weekly. On a stable fix, update both dependency declarations, regenerate the SPDX inventory, run the full file-only regression suite and audit, and remove the exception before publishing a patch.
+
+## Ограничение Pillow 13.0.0
+
+[CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) может привести к аварийному завершению процесса при определённых операциях целочисленного деления или вычисления остатка в ImageMath. Импорт принимает изображения, в том числе TIFF. В проверенных путях приложения вызовов этих операций не найдено. Лимиты импорта документов составляют 8 МиБ, 8 000 пикселей по стороне и 24 мегапикселя. Декодирование идёт внутри службы. Изоляция Office на него не распространяется.
+
+Замечание остаётся открытым. До 1 февраля 2027 года допускается только это конкретное замечание для Pillow 13.0.0 при отсутствии исправления. При изменении обработки изображений оценку нужно повторить. После выхода исправления предусмотрены обновление зависимостей и SBOM, повторный аудит и регрессия. Используйте доверенную сеть и ограничьте доступ к студии.

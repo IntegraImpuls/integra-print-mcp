@@ -3,9 +3,9 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "integra-print-mcp-1.5.0",
-  "documentNamespace": "https://github.com/IntegraImpuls/integra-print-mcp/spdx/e5ecb5f5-9f8d-4240-8807-8fa1f09bd4ba",
+  "documentNamespace": "https://github.com/IntegraImpuls/integra-print-mcp/spdx/05ad1d0e-9128-4437-8dda-3f7a0c0c85c6",
   "creationInfo": {
-    "created": "2026-12-24T22:36:05Z",
+    "created": "2026-12-25T09:53:03Z",
     "creators": [
       "Tool: integra-print-mcp-release"
     ]

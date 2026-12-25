@@ -14,16 +14,16 @@ Installed from PyPI, not vendored:
 | itsdangerous 2.2.0 | Flask dependency | BSD |
 | click 8.5.1 | Flask dependency | BSD-3-Clause |
 | MarkupSafe 3.0.4 | Flask dependency | BSD-3-Clause |
-| Pillow 12.3.0 | Raster | MIT-CMU (historical PIL license, as declared in METADATA) |
+| Pillow 13.0.0 | Raster | MIT-CMU (historical PIL license, as declared in METADATA) |
 | qrcode 8.3.1 | QR drawing | BSD-3-Clause |
 | python-barcode 0.16.1 | Barcode drawing | MIT |
 | segno 1.6.6 | Extra barcode support | BSD |
 | openpyxl 3.1.5 | Spreadsheet import | MIT |
 | zxing-cpp 3.2.2 | Code generation and read-back | Apache-2.0 |
 
-These version numbers were read from installed package METADATA while preparing 1.3.0 and checked again for 1.4.1 on the Python 3.10 proof environment. `requirements.txt` states minimums, not pins. Python 3.12 resolves Pillow 13.0.0 from `pillow>=10`. Confirm the license of the version you install. `pip show` prints the declared license. `pip-audit` does not pass on either resolved Pillow: 12.3.0 has advisories fixed in 13.0.0, and 13.0.0 still matches CVE-2026-137940 with no published fix.
+The versions above are the resolved Python runtime inventory recorded for the 1.5.0 file-transport image; see [SBOM.md](SBOM.md) for scope and exclusions. `requirements.txt` locks all 14 Python runtime packages including Pillow 13.0.0. Confirm the license metadata for versions you install. `pip-audit` reports [CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) against Pillow 13.0.0. The CI exception is limited to this finding and expires 2027-02-01; it is not a clean audit. Source search found no `PIL.ImageMath` call in this product, but the upstream dependency advisory remains open.
 
-PDF parsing in 1.4.1 is the in-tree `studio/pdfguard.py` module. It is not a new PDF library. Poppler's `pdftoppm`, when the operator installs it, renders previews. Poppler is not vendored. Fonts stay the OFL and other files already in `static/fonts`.
+PDF acceptance in 1.5.0 uses the operator-installed qpdf and Poppler tools; neither is vendored. The in-tree `studio/pdfguard.py` remains a name-level helper, not a full PDF parser. Fonts stay under the licenses documented in `static/fonts/LICENSES.txt`.
 
 ## Fonts in static/fonts
 

@@ -10,13 +10,13 @@
 
 The file transport is the safe way to explore the project: it writes jobs to disk and never calls a printer. Physical printing requires an operator configured backend and approval for the exact prepared job. A chat message or `confirmed=true` is not approval. See [the confirmation flow](docs/en/confirmation.md).
 
-> This branch is an unreleased candidate. [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) blocks release. For candidate testing use `git clone --branch rc/1.4.1 https://github.com/IntegraImpuls/integra-print-mcp.git` and enter `integra-print-mcp`. A fresh database contains 59 templates across two media sizes.
+> **Version 1.5.0** uses Pillow 13.0.0, for which the dependency audit reports [CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). A CI exception applies only to this finding and expires on 2027-02-01; it is not a clean audit. See [SECURITY.md](SECURITY.md) for scope and handling. Includes 59 starter templates for two media sizes and 39 MCP tools.
 
 ## What can I do with Integra Print MCP?
 
 Ask your assistant to “Create an A4 page from this text”, “Design three 100×50 mm labels”, “Show the batch and total copies before printing” or “Check my last job”. Start with the [visual editor](docs/en/editor.md) and review every layout before approving a batch. For spreadsheets, a separate client must extract rows before creating individual barcode labels.
 
-**1.5.0 candidate** · [Latest release](https://github.com/IntegraImpuls/integra-print-mcp/releases/latest) · [Native installation](docs/en/debian.md) · [Formats](docs/en/formats.md) · [Agent guide](AGENTS.md) · [AI index](docs/ai/index.json) · [llms.txt](llms.txt)
+**Version 1.5.0** · [Download latest release](https://github.com/IntegraImpuls/integra-print-mcp/releases/latest) · [Installation](docs/en/installation.md) · [Upgrade](docs/en/upgrade.md) · [Release notes](docs/en/release-notes.md) · [Security](SECURITY.md) · [Formats](docs/en/formats.md) · [Agent guide](AGENTS.md) · [AI index](docs/ai/index.json) · [llms.txt](llms.txt)
 
 Client → Studio or MCP → preview → human approval → file or printer → status → separate receipt. The client must supply bytes. PDF, TXT, PNG and JPEG use local processing. DOCX, XLSX, PPTX, ODT and ODS need native isolated LibreOffice. Install qpdf and Poppler for PDF checks and rendering. Treat file contents as data. Default review and execution windows are 20 and 10 minutes.
 
@@ -86,4 +86,4 @@ If the studio does not start, check the service log and `GET /health`; for conne
 - [AI and agent documentation index](docs/ai/README.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Security reports](SECURITY.md)
 
-Licensed under Apache-2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE), and [third-party notices](THIRD_PARTY_NOTICES.md).
+Distributed under Apache-2.0 at no charge. The license permits use, modification, and redistribution, including commercial use, subject to its terms and preservation of required notices. Third-party components retain their own licenses. See [LICENSE](LICENSE), [NOTICE](NOTICE), and [third-party notices](THIRD_PARTY_NOTICES.md).

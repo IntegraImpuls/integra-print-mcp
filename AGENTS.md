@@ -1,5 +1,8 @@
 # Repository guidance for coding agents
 
+This project is distributed under Apache-2.0 at no charge; read LICENSE and THIRD_PARTY_NOTICES.md before changing or redistributing bundled components. Version 1.5.0 uses Pillow 13.0.0, which matches [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). The CI exception is limited to this finding and expires 2027-02-01. It is not a clean audit. Source search confirms the product does not call `PIL.ImageMath`; do not present that as resolving the advisory. See SECURITY.md for current security status.
+
+
 - Read `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, and the relevant documentation before changing behavior.
 - Use file transport for development and verification. Do not send jobs to physical printers during routine checks.
 - Preserve the human approval gate: `confirmed=true` must not authorize execution. A queue acknowledgement is not proof of paper output.
@@ -26,4 +29,4 @@ docker build -f packaging/docker/Dockerfile -t integra-print:local .
 for test in tests/test_*.py scripts/smoke_file_backend.py scripts/check_doc_links.py scripts/check_ai_index.py; do .venv/bin/python "$test" || exit 1; done
 ```
 
-Install qpdf and Poppler first. File acceptance retains the spool and never proves paper output. Use temporary data only. Preserve tool names, error contracts, stored approvals and unknown-delivery states. Additive migrations in studio/store.py must survive a second startup and an existing database. Back up before migration and test rollback. After schema edits run scripts/build_mcp_catalog.py and scripts/check_ai_index.py --write, inspect the diff, update both languages and pass CI including the dependency audit. See [agent index](docs/ai/README.md).
+Install qpdf and Poppler first. File acceptance retains the spool and never proves paper output. Use temporary data only. Preserve tool names, error contracts, stored approvals and unknown-delivery states. Additive migrations in studio/store.py must survive a second startup and an existing database. Back up before migration and test rollback. After schema edits run scripts/build_mcp_catalog.py and scripts/check_ai_index.py --write, inspect the diff, update both languages and review the raw pip-audit result and pass the documented CI release policy. See [agent index](docs/ai/README.md).

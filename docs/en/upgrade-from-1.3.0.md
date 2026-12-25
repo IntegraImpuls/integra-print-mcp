@@ -1,6 +1,6 @@
 # Upgrade from 1.3.0
 
-1.4.0 and 1.4.1 were not published. The current candidate is 1.5.0.
+Upgrade to version 1.5.0 using the latest project source from the [release page](https://github.com/IntegraImpuls/integra-print-mcp/releases/latest). Read the [release notes](release-notes.md), [installation guide](installation.md), and [security policy](../../SECURITY.md).
 
 1. Keep `STUDIO_DATA`. The opener adds `print_batches`, `imported_docs` and `physical_accepts`, plus nullable columns on existing tables. It does not drop tables.
 2. Install the same `requirements.txt`. There is no new Python PDF library.
