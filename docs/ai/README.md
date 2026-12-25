@@ -16,6 +16,7 @@ This index helps coding agents and MCP client builders find the maintained proje
 - [Confirmation](../en/confirmation.md) and [physical acceptance](../en/physical-acceptance.md)
 - [Compatibility matrix](../en/compatibility.md) and [limitations](../en/limitations.md)
 - [Backup](../en/backup.md), [restore](../en/restore.md), and [troubleshooting](../en/troubleshooting.md)
+- [Managed systemd releases](../en/managed-updates.md): optional release switching and rollback
 - [Architecture](../architecture/overview.md)
 
 ## Guidance for agents

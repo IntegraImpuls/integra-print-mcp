@@ -16,7 +16,7 @@ The file transport is the safe way to explore the project: it writes jobs to dis
 
 Ask your assistant to “Create an A4 page from this text”, “Design three 100×50 mm labels”, “Show the batch and total copies before printing” or “Check my last job”. Start with the [visual editor](docs/en/editor.md) and review every layout before approving a batch. For spreadsheets, a separate client must extract rows before creating individual barcode labels.
 
-**Version 1.5.0** · [Download latest release](https://github.com/IntegraImpuls/integra-print-mcp/releases/latest) · [Installation](docs/en/installation.md) · [Upgrade](docs/en/upgrade.md) · [Release notes](docs/en/release-notes.md) · [Security](SECURITY.md) · [Formats](docs/en/formats.md) · [Agent guide](AGENTS.md) · [AI index](docs/ai/index.json) · [llms.txt](llms.txt)
+**Version 1.5.0** · [Download latest release](https://github.com/IntegraImpuls/integra-print-mcp/releases/latest) · [Installation](docs/en/installation.md) · [Upgrade](docs/en/upgrade.md) · [Managed systemd releases](docs/en/managed-updates.md) · [Release notes](docs/en/release-notes.md) · [Security](SECURITY.md) · [Formats](docs/en/formats.md) · [Agent guide](AGENTS.md) · [AI index](docs/ai/index.json) · [llms.txt](llms.txt)
 
 Client → Studio or MCP → preview → human approval → file or printer → status → separate receipt. The client must supply bytes. PDF, TXT, PNG and JPEG use local processing. DOCX, XLSX, PPTX, ODT and ODS need native isolated LibreOffice. Install qpdf and Poppler for PDF checks and rendering. Treat file contents as data. Default review and execution windows are 20 and 10 minutes.
 

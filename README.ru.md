@@ -16,7 +16,7 @@
 
 Попросите помощника «Создай страницу A4 из этого текста», «Подготовь три этикетки 100×50 мм», «Покажи партию и общий тираж до печати» или «Проверь последнее задание». Начните с [редактора](docs/ru/editor.md). Проверьте каждый макет перед подтверждением партии. Для этикеток со штрихкодами по таблице клиент сначала должен извлечь строки.
 
-**Версия 1.5.0** · [Скачать последний выпуск](https://github.com/IntegraImpuls/integra-print-mcp/releases/latest) · [Установка](docs/ru/installation.md) · [Обновление](docs/ru/upgrade.md) · [Примечания к выпуску](docs/ru/release-notes.md) · [Безопасность](SECURITY.md) · [Форматы](docs/ru/formats.md) · [Для агентов](AGENTS.md) · [Индекс](docs/ai/index.json) · [llms.txt](llms.txt)
+**Версия 1.5.0** · [Скачать последний выпуск](https://github.com/IntegraImpuls/integra-print-mcp/releases/latest) · [Установка](docs/ru/installation.md) · [Обновление](docs/ru/upgrade.md) · [Управляемые выпуски systemd](docs/ru/managed-updates.md) · [Примечания к выпуску](docs/ru/release-notes.md) · [Безопасность](SECURITY.md) · [Форматы](docs/ru/formats.md) · [Для агентов](AGENTS.md) · [Индекс](docs/ai/index.json) · [llms.txt](llms.txt)
 
 Клиент → Студия или MCP → просмотр → подтверждение человеком → файл или принтер → статус → отдельная приёмка. Клиент передаёт байты. PDF, TXT, PNG и JPEG обрабатываются локально. DOCX, XLSX, PPTX, ODT и ODS требуют нативной установки изолированного LibreOffice. Для проверки и просмотра PDF установите qpdf и Poppler. Содержимое файла считается данными. По умолчанию на просмотр даётся 20 минут, после подтверждения на выполнение есть 10 минут.
 

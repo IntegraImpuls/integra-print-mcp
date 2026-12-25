@@ -1,0 +1,430 @@
+#!/usr/bin/env python3
+"""Private, stdlib-only release admin for Integra Print."""
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+CONFIG = Path(os.environ.get("INTEGRA_PRINT_ADMIN_CONFIG", "/etc/integra-print/admin.json"))
+REPO = "IntegraImpuls/integra-print-mcp"
+URL = f"https://api.github.com/repos/{REPO}/releases/latest"
+SAFE_ID = re.compile(r"^[A-Za-z0-9._+-]{1,120}$")
+SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+
+
+class AdminError(Exception):
+    pass
+
+
+def fail(message):
+    raise AdminError(message)
+
+
+def load_config():
+    try:
+        c = json.loads(CONFIG.read_text())
+    except Exception as e:
+        fail(f"cannot read config {CONFIG}: {e}")
+    st = CONFIG.stat()
+    if os.geteuid() == 0 and (st.st_uid != 0 or st.st_mode & 0o077): fail("admin config must be root-owned and mode 0600 or stricter")
+    if not isinstance(c, dict): fail("config must be a JSON object")
+    paths = c.get("paths", {})
+    for k in ("current", "releases", "data", "backups", "state", "lock"):
+        if not isinstance(paths.get(k), str) or not paths[k].startswith("/"):
+            fail(f"paths.{k} must be an absolute path")
+    if not isinstance(c.get("services"), list) or not all(isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9_.@-]+", x) for x in c["services"]):
+        fail("services must be a list of systemd unit names")
+    if not isinstance(c.get("hooks", {}), dict): fail("hooks must be an object")
+    for k, cmd in c.get("hooks", {}).items():
+        if k not in {"preflight", "backup", "active_jobs", "health"}: fail(f"unknown hook: {k}")
+        if not isinstance(cmd, list) or not cmd or not all(isinstance(x, str) for x in cmd): fail(f"hooks.{k} must be a non-empty argv array")
+    return c
+
+
+def p(c, key): return Path(c["paths"][key])
+
+
+def disk_free(path):
+    q = path
+    while not q.exists() and q != q.parent: q = q.parent
+    return shutil.disk_usage(q).free
+
+
+def current(c):
+    cur = p(c, "current")
+    if not cur.is_symlink(): return None
+    target = cur.resolve(strict=True)
+    releases = p(c, "releases").resolve()
+    if target.parent != releases: fail("current points outside configured releases directory")
+    return target
+
+
+def core_version(root):
+    text = (root / "pyproject.toml").read_text()
+    m = re.search(r'^version\s*=\s*["\']([^"\']+)', text, re.M)
+    if not m: fail(f"version missing in {root}/pyproject.toml")
+    return m.group(1)
+
+
+def file_manifest(root):
+    result = {}
+    for f in sorted(root.rglob("*")):
+        if f == manifest_path(root): continue
+        if f.is_symlink(): fail(f"symlink in release tree: {f.relative_to(root)}")
+        if f.is_file(): result[str(f.relative_to(root))] = hashlib.sha256(f.read_bytes()).hexdigest()
+    return result
+
+
+def manifest_path(root): return root / ".integra-print-release.json"
+
+
+def drift(root):
+    try: m = json.loads(manifest_path(root).read_text())
+    except Exception as e: return [f"invalid/missing manifest: {e}"]
+    expected = m.get("files")
+    if not isinstance(expected, dict): return ["manifest files missing"]
+    actual = file_manifest(root)
+    return [f for f in sorted(set(actual) | set(expected)) if actual.get(f) != expected.get(f)]
+
+
+def requirements(root, c):
+    req = root / "requirements.txt"
+    missing = []
+    if not req.exists(): return ["requirements.txt missing"]
+    py = c.get("runtime_python", sys.executable)
+    for line in req.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"): continue
+        name, sep, version = line.partition("==")
+        package = re.sub(r"\[.*", "", name).replace("_", "-").lower()
+        code = "from importlib.metadata import version,PackageNotFoundError; import sys;\ntry: print(version(sys.argv[1]))\nexcept PackageNotFoundError: sys.exit(3)"
+        try: result = subprocess.run([py, "-c", code, package], text=True, capture_output=True, timeout=10)
+        except Exception as e: missing.append(f"{name}: runtime python unavailable ({e})"); continue
+        if result.returncode: missing.append(f"{name}: missing"); continue
+        installed = result.stdout.strip()
+        if sep and installed != version: missing.append(f"{name}: need {version}, have {installed}")
+    return missing
+
+
+def normalize_permissions(root):
+    for f in [root, *root.rglob("*")]:
+        if f.is_symlink(): fail(f"symlink in release tree: {f}")
+        if f.is_dir(): f.chmod(0o755)
+        elif f.is_file(): f.chmod(0o755 if f.stat().st_mode & 0o111 else 0o644)
+        if os.geteuid() == 0: os.chown(f, 0, 0)
+
+
+def run_hook(c, name, release=None, backup=None, capture=False, required=False):
+    cmd = c.get("hooks", {}).get(name)
+    if not cmd:
+        if required: fail(f"hooks.{name} is required")
+        return None
+    env = os.environ.copy()
+    env.update({"IP_RELEASE": str(release or current(c) or ""), "IP_CURRENT": str(p(c, "current")), "IP_DATA": str(p(c, "data")), "IP_BACKUP": str(backup or p(c, "backups"))})
+    try:
+        r = subprocess.run(cmd, cwd=release or current(c), env=env, text=True, capture_output=True, timeout=int(c.get("hook_timeout", 120)))
+    except Exception as e: fail(f"hook {name} failed to run: {e}")
+    if r.returncode: fail(f"hook {name} failed (exit {r.returncode})")
+    if capture:
+        try: return json.loads(r.stdout)
+        except Exception as e: fail(f"hook {name} must print JSON: {e}")
+    return r.stdout.strip()
+
+
+def jobs_guard(c):
+    result = run_hook(c, "active_jobs", capture=True, required=True)
+    if not isinstance(result, dict) or not isinstance(result.get("active"), bool): fail("active_jobs hook must print {\"active\": boolean}")
+    if result["active"]: fail("active jobs detected; operation blocked")
+
+
+def systemd(c, action):
+    if not c["services"]: fail("services list is empty")
+    r = subprocess.run(["systemctl", action, *c["services"]], text=True, capture_output=True)
+    if r.returncode: fail(f"systemctl {action} failed for configured units (exit {r.returncode})")
+
+
+def atomic_switch(c, target):
+    cur = p(c, "current"); cur.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cur.with_name(cur.name + ".new-"+os.urandom(8).hex())
+    tmp.symlink_to(target)
+    os.replace(tmp, cur)
+
+
+def backup(c):
+    dest = p(c, "backups"); dest.mkdir(parents=True, exist_ok=True)
+    def snapshot():
+        return {str(x.relative_to(dest)): (x.stat().st_size, x.stat().st_mtime_ns) for x in dest.rglob("*") if x.is_file()}
+    before = snapshot()
+    run_hook(c, "backup", backup=dest, required=True)
+    if snapshot() == before: fail("backup hook succeeded without creating or changing a backup artifact")
+    return dest
+
+
+def activate(c, target):
+    old = current(c)
+    if not old or drift(old): fail("missing or changed current release")
+    if not c["services"] or any(not c.get("hooks",{}).get(k) for k in ("active_jobs","preflight","health","backup")): fail("services and all four hooks required")
+    if c.get("dependency_mode","pip") == "pip" and requirements(target,c): fail("target runtime does not match lock")
+    drifted = drift(target)
+    if drifted: fail(f"target release manifest drift: {', '.join(drifted[:8])}")
+    jobs_guard(c); run_hook(c, "preflight", release=target, required=True)
+    stopped = False
+    try:
+        systemd(c, "stop"); stopped = True
+        jobs_guard(c)
+        backup(c)
+        atomic_switch(c, target)
+        systemd(c, "start")
+        run_hook(c, "health", release=target, required=True)
+        history(c, {"event": "activated", "from": str(old) if old else None, "to": str(target), "ok": True})
+    except Exception as e:
+        rollback_errors = []
+        if stopped:
+            try: systemd(c, "stop")
+            except Exception as re: rollback_errors.append(f"stop new: {re}")
+        if old:
+            try: atomic_switch(c, old)
+            except Exception as re: rollback_errors.append(f"restore current: {re}")
+        try: systemd(c, "start")
+        except Exception as re: rollback_errors.append(f"start old: {re}")
+        if old:
+            try: run_hook(c, "health", release=old, required=True)
+            except Exception as re: rollback_errors.append(f"old health: {re}")
+        if rollback_errors: fail(f"activation failed: {e}; automatic rollback had errors: {'; '.join(rollback_errors)}")
+        fail(f"activation failed; previous release restored and started: {e}")
+
+
+def history(c, event):
+    state = p(c, "state"); state.parent.mkdir(parents=True, exist_ok=True)
+    with open(state, "a") as hist:
+        hist.write(json.dumps({"at": datetime.now(timezone.utc).isoformat(), **event}) + "\n")
+
+
+def release_id(tag):
+    if not isinstance(tag, str) or not tag.startswith("v") or not SEMVER.fullmatch(tag[1:]): fail(f"release tag must be stable vX.Y.Z: {tag}")
+    return tag[1:]
+
+
+def version_tuple(version):
+    if not isinstance(version, str) or not SEMVER.fullmatch(version): fail(f"core version must be stable X.Y.Z: {version}")
+    return tuple(int(x) for x in version.split("."))
+
+
+def unique_release_id(c, version, reinstall):
+    version_tuple(version)
+    rid = version
+    if not (p(c, "releases") / rid).exists(): return rid
+    if not reinstall: fail(f"release exists: {p(c, 'releases') / rid}; use --reinstall")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    candidate = f"{rid}+reinstall.{stamp}"
+    if (p(c, "releases") / candidate).exists(): fail("reinstall target already exists")
+    return candidate
+
+
+def write_manifest(root, tag, digest):
+    m = {"tag": tag, "archive_sha256": digest, "version": core_version(root), "files": file_manifest(root)}
+    manifest_path(root).write_text(json.dumps(m, indent=2, sort_keys=True) + "\n")
+
+
+def safe_extract(archive, dest):
+    with tarfile.open(archive, "r:gz") as tf:
+        members = tf.getmembers()
+        if not members: fail("empty archive")
+        if len(members) > 20000 or sum(max(0, m.size) for m in members) > 2 * 1024**3: fail("archive exceeds extraction limits")
+        if len({m.name for m in members}) != len(members): fail("archive has duplicate member paths")
+        for m in members:
+            name = Path(m.name)
+            if name.is_absolute() or ".." in name.parts or not m.isfile() and not m.isdir(): fail(f"unsafe archive member: {m.name}")
+            if len(name.parts) < 2 and not (len(name.parts) == 1 and m.isdir()): fail("archive must contain one top-level directory")
+        roots = {Path(m.name).parts[0] for m in members}
+        if len(roots) != 1: fail("archive must have one top-level directory")
+        dest.mkdir(parents=True, exist_ok=True)
+        for m in members:
+            target = dest.joinpath(*Path(m.name).parts)
+            if m.isdir(): target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                src = tf.extractfile(m)
+                if src is None: fail(f"cannot read archive member: {m.name}")
+                with src, open(target, "wb") as out: shutil.copyfileobj(src, out)
+        root = dest / next(iter(roots))
+        if not (root / "pyproject.toml").is_file(): fail("archive does not contain core at expected top level")
+        return root
+
+
+def sha(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1024 * 1024), b""): h.update(block)
+    return h.hexdigest()
+
+
+def stage_archive(c, archive, approved, reinstall=False):
+    archive = Path(archive).resolve(strict=True)
+    actual = sha(archive)
+    if not re.fullmatch(r"[0-9a-f]{64}", approved or "") or actual != approved: fail("archive SHA-256 does not match operator-approved --sha256")
+    version = core_version_from_archive(archive)
+    version_tuple(version)
+    rid = unique_release_id(c, version, reinstall)
+    dest = p(c, "releases") / rid
+    p(c, "releases").mkdir(parents=True, exist_ok=True)
+    need = int(c.get("min_free_bytes", 100 * 1024 * 1024))
+    if shutil.disk_usage(p(c, "releases")).free < need: fail(f"insufficient release disk space; need at least {need} bytes free")
+    with tempfile.TemporaryDirectory(dir=p(c, "releases")) as td:
+        root = safe_extract(archive, Path(td))
+        if core_version(root) != version: fail("archive version changed during staging")
+        ready = Path(td) / "ready"
+        shutil.copytree(root, ready)
+        normalize_permissions(ready)
+        write_manifest(ready, rid, actual)
+        if dest.exists(): fail(f"refusing to overwrite existing release: {dest}")
+        os.rename(ready, dest)
+    print(dest)
+
+
+def core_version_from_archive(archive):
+    with tempfile.TemporaryDirectory() as td:
+        root = safe_extract(archive, Path(td)); return core_version(root)
+
+
+def github_json(url):
+    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "integra-print-admin"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        if not r.geturl().startswith("https://api.github.com/"): fail("unexpected GitHub API redirect")
+        return json.load(r)
+
+
+def fetch_release():
+    data = github_json(URL)
+    if data.get("draft") or data.get("prerelease"): fail("latest release is not stable")
+    release_id(data["tag_name"])
+    assets = {x["name"]: x["browser_download_url"] for x in data.get("assets", [])}
+    archive_name = next((x for x in assets if re.fullmatch(r"integra-print-mcp-[A-Za-z0-9.+-]+\.tar\.gz", x)), None)
+    if not archive_name or "SHA256SUMS" not in assets: fail("release must include core tar.gz and SHA256SUMS")
+    if archive_name != "integra-print-mcp-"+data["tag_name"][1:]+".tar.gz": fail("unexpected release asset name")
+    return data["tag_name"], archive_name, assets[archive_name], assets["SHA256SUMS"]
+
+
+def download(url, dest):
+    req = urllib.request.Request(url, headers={"User-Agent": "integra-print-admin"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        if not r.geturl().startswith("https://"): fail("download did not use HTTPS")
+        with open(dest, "wb") as f:
+            while block := r.read(1024*1024):
+                if f.tell()+len(block)>128*1024**2: fail("asset exceeds 128 MiB")
+                f.write(block)
+
+
+def update(c, mode, approved, reinstall=False):
+    tag, name, url, sums_url = fetch_release()
+    with tempfile.TemporaryDirectory() as td:
+        archive, sums = Path(td) / name, Path(td) / "SHA256SUMS"
+        download(url, archive); download(sums_url, sums)
+        matched = None
+        for line in sums.read_text().splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[-1].lstrip("*") == name: matched = parts[0]
+        actual = sha(archive)
+        if not matched or not re.fullmatch(r"[0-9a-fA-F]{64}", matched) or actual != matched.lower(): fail("downloaded archive does not match release SHA256SUMS")
+        if mode in ("update","dry-run") and (not approved or actual != approved.lower()): fail(f"operator approval required: rerun with --approve-sha256 {actual}")
+        version = release_id(tag)
+        rid = version if mode in ("check", "dry-run") and not reinstall else unique_release_id(c, version, reinstall)
+        dest = p(c, "releases") / rid
+        active = current(c)
+        if active and version_tuple(core_version(active)) > version_tuple(version): fail("downgrade through update is blocked; use rollback")
+        if mode in ("check", "dry-run"):
+            if mode == "dry-run":
+                if not active or drift(active): fail("current release missing or changed")
+                need = int(c.get("min_free_bytes", 100 * 1024 * 1024))
+                if disk_free(p(c, "releases")) < need: fail(f"insufficient release disk space; need at least {need} bytes free")
+                jobs_guard(c)
+                with tempfile.TemporaryDirectory(dir=p(c, "releases")) as temp:
+                    Path(temp).chmod(0o755)
+                    root = safe_extract(archive, Path(temp))
+                    if core_version(root) != version: fail("release tag and core version differ")
+                    normalize_permissions(root)
+                    if c.get("dependency_mode","pip") == "pip" and requirements(root,c): fail("runtime does not match target lock")
+                    run_hook(c, "preflight", release=root, required=True)
+            print(json.dumps({"notes": f"https://github.com/{REPO}/releases/tag/{tag}", "tag": tag, "archive": name, "sha256": actual, "would_stage": str(dest), "mode": mode}, indent=2)); return
+        p(c, "releases").mkdir(parents=True, exist_ok=True)
+        need = int(c.get("min_free_bytes", 100 * 1024 * 1024))
+        if shutil.disk_usage(p(c, "releases")).free < need: fail(f"insufficient release disk space; need at least {need} bytes free")
+        with tempfile.TemporaryDirectory(dir=p(c, "releases")) as temp:
+            root = safe_extract(archive, Path(temp))
+            if core_version(root) != version: fail("release tag and core version differ")
+            staged = Path(temp) / "ready"; shutil.copytree(root, staged); write_manifest(staged, rid, actual)
+            normalize_permissions(staged)
+            write_manifest(staged, rid, actual)
+            if dest.exists(): fail(f"refusing to overwrite existing release: {dest}")
+            os.rename(staged, dest)
+        activate(c, dest)
+        print(f"active {dest}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Integra Print MCP release administration")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for n in ("version", "status", "doctor", "backup", "rollback"): sub.add_parser(n)
+    sp = sub.add_parser("stage"); sp.add_argument("--archive", required=True); sp.add_argument("--sha256", required=True); sp.add_argument("--reinstall", action="store_true")
+    for n in ("check", "dry-run"):
+        q = sub.add_parser(n); q.add_argument("--approve-sha256")
+    up = sub.add_parser("update"); up.add_argument("--approve-sha256"); up.add_argument("--reinstall", action="store_true")
+    modes = up.add_mutually_exclusive_group(); modes.add_argument("--check", action="store_true"); modes.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args(); c = load_config()
+    lock = p(c, "lock"); lock.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock, "a+",opener=lambda path,flags: os.open(path,flags|os.O_NOFOLLOW,0o600)) as lf:
+        try: import fcntl; fcntl.flock(lf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError: fail("another admin operation holds the lock")
+        state = p(c, "state"); state.parent.mkdir(parents=True, exist_ok=True)
+        history(c, {"command": args.cmd})
+        if args.cmd == "stage": stage_archive(c, args.archive, args.sha256, args.reinstall); return
+        if args.cmd in ("check", "dry-run", "update"):
+            mode = args.cmd
+            if args.cmd == "update": mode = "check" if args.check else "dry-run" if args.dry_run else "update"
+            update(c, mode, args.approve_sha256, getattr(args, "reinstall", False)); return
+        cur = current(c)
+        if args.cmd == "version": print(core_version(cur) if cur else "not-installed")
+        elif args.cmd == "status": print(json.dumps({"current": str(cur) if cur else None, "version": core_version(cur) if cur else None, "disk_free_bytes": disk_free(p(c, "releases"))}, indent=2))
+        elif args.cmd == "doctor":
+            if not cur: fail("no active release")
+            issues = drift(cur)
+            dependency_mode = c.get("dependency_mode", "pip")
+            pip_lock_diff = requirements(cur, c)
+            if dependency_mode == "pip": issues += pip_lock_diff
+            elif dependency_mode != "debian": issues.append("dependency_mode must be pip or debian")
+            hooks = {"active_jobs": "required" if c.get("hooks", {}).get("active_jobs") else "missing", "preflight": "required" if c.get("hooks", {}).get("preflight") else "missing", "backup": "required" if c.get("hooks", {}).get("backup") else "missing", "health": "required" if c.get("hooks", {}).get("health") else "missing"}
+            for name in hooks:
+                if hooks[name] == "missing": issues.append(f"hooks.{name} missing")
+            try: run_hook(c, "preflight", release=cur, required=True)
+            except AdminError as e: issues.append(str(e))
+            print(json.dumps({"ok": not issues, "issues": issues, "hooks": hooks, "dependency_mode": dependency_mode, "pip_lock_diff": pip_lock_diff if dependency_mode == "debian" else []}, indent=2))
+            if issues: sys.exit(1)
+        elif args.cmd == "backup": print(backup(c))
+        elif args.cmd == "rollback":
+            previous = None
+            try:
+                for line in state.read_text().splitlines():
+                    event = json.loads(line)
+                    if event.get("event") == "activated" and event.get("ok") and event.get("to") == str(cur): previous = event.get("from")
+            except Exception: pass
+            if not previous: fail("no previous successful release activation available")
+            target = Path(previous).resolve(strict=True)
+            if target.parent != p(c, "releases").resolve() or not manifest_path(target).exists(): fail("recorded previous release is unavailable")
+            if not cur or drift(cur): fail("current release has manifest drift; rollback blocked")
+            if drift(target): fail("rollback target has manifest drift; rollback blocked")
+            activate(c, target); print(f"active {target}")
+
+
+if __name__ == "__main__":
+    try: main()
+    except AdminError as e: print(f"integra-print: {e}", file=sys.stderr); sys.exit(2)

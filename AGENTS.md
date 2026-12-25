@@ -12,6 +12,7 @@ This project is distributed under Apache-2.0 at no charge; read LICENSE and THIR
 - When changing MCP tools, update the source schema and generated catalog/reference together.
 - Run only checks relevant to the change, and state what was and was not verified. Do not test against a physical printer.
 - Follow Apache-2.0 and update third-party notices when adding dependencies or bundled assets.
+- For optional systemd deployments using managed release directories, follow [managed releases](docs/en/managed-updates.md). The admin CLI is a separate deployment supplement, not part of the `v1.5.0` release archive.
 
 ## Build, run and verify
 
