@@ -1015,6 +1015,8 @@ def document_import(data: Path, args: dict) -> dict:
     pages = decision.pages
 
     def _drop_import_blobs() -> None:
+        for partial in (root / "preview").glob(doc_id + "-[0-9]*.png"):
+            partial.unlink(missing_ok=True)
         with connect(data) as conn:
             used_original = conn.execute(
                 "SELECT id FROM imported_docs WHERE sha256=? OR print_sha256=?",
@@ -1037,9 +1039,10 @@ def document_import(data: Path, args: dict) -> dict:
         return _fail("Предпросмотр PDF на этом компьютере недоступен. Импорт не сохранён.", status="FAILED", error_code="PDF_SANITIZATION_FAILED")
     prefix = root / "preview" / doc_id
     try:
-        subprocess.run(
+        from studio.qpdfgate import render_preview
+        render_preview(
             [tool, "-png", "-r", "100", "-f", "1", "-l", str(min(pages, MAX_PAGES)), str(print_path), str(prefix)],
-            check=True, timeout=40, capture_output=True,
+            timeout=40,
         )
     except subprocess.TimeoutExpired:
         _drop_import_blobs()
@@ -1048,7 +1051,7 @@ def document_import(data: Path, args: dict) -> dict:
         _drop_import_blobs()
         return _fail("Страницы PDF не разобраны. Файл не сохранён.", status="FAILED", error_code="PDF_SANITIZATION_FAILED")
     written = sorted((root / "preview").glob(doc_id + "-[0-9]*.png"))
-    if len(written) < 1 or len(written) > MAX_PAGES:
+    if len(written) != pages or not 1 <= pages <= MAX_PAGES:
         _drop_import_blobs()
         for path in written:
             path.unlink(missing_ok=True)

@@ -1321,11 +1321,10 @@ def _raster_accepted_pdf(blob: bytes, page: int) -> Image.Image | None:
         os.chmod(source, 0o600)
         stem = root / "page"
         try:
-            subprocess.run(
+            from studio.qpdfgate import render_preview
+            render_preview(
                 ["pdftoppm", "-png", "-f", str(page), "-l", str(page), "-r", "144", str(source), str(stem)],
-                check=True,
                 timeout=30,
-                capture_output=True,
             )
         except (OSError, subprocess.SubprocessError):
             return None

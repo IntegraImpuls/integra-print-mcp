@@ -12,6 +12,7 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import unicodedata
 from dataclasses import dataclass
@@ -171,6 +172,18 @@ def _write_private(path: Path, blob: bytes) -> None:
         os.write(fd, blob)
     finally:
         os.close(fd)
+
+
+def render_preview(argv: list[str], timeout: int) -> None:
+    """Bound Linux Poppler workers independently of the web and MCP processes."""
+    if sys.platform.startswith("linux"):
+        limiter = shutil.which("prlimit")
+        if not limiter:
+            raise OSError("PDF preview requires util-linux prlimit")
+        argv = [limiter, "--as=838860800", "--cpu=25", "--fsize=83886080",
+                "--core=0", "--", *argv]
+    subprocess.run(argv, check=True, timeout=timeout, stdin=subprocess.DEVNULL,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def _limits() -> None:

@@ -91,7 +91,11 @@ def test_render_timeout_is_a_machine_code(tmp: Path, monkeypatch=None):
     from studio import enhance
     blob = _sample_pdf()
 
-    def expire(*_args, **_kwargs):
+    def expire(argv, **kwargs):
+        if sys.platform.startswith("linux"):
+            assert Path(argv[0]).name == "prlimit" and "--cpu=25" in argv and "--as=838860800" in argv
+        assert kwargs["timeout"] == 40
+        Path(argv[-1] + "-1.png").write_bytes(b"partial")
         raise subprocess.TimeoutExpired(cmd="pdftoppm", timeout=40)
 
     previous = enhance.subprocess.run
@@ -106,6 +110,7 @@ def test_render_timeout_is_a_machine_code(tmp: Path, monkeypatch=None):
         enhance.subprocess.run = previous
     assert blocked["ok"] is False and blocked["error_code"] == "PDF_RENDER_TIMEOUT"
     assert not list((tmp / "imports" / "blobs").glob("*.pdf"))
+    assert not list((tmp / "imports" / "preview").glob("*.png"))
 
 
 def test_partial_paper_is_not_full_confirmation(_tmp: Path):

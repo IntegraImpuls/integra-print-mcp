@@ -41,3 +41,9 @@ The unfiltered pip-audit JSON is uploaded by CI. Review the exception whenever i
 [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) может привести к аварийному завершению процесса при определённых операциях целочисленного деления или вычисления остатка в ImageMath. Импорт принимает изображения, в том числе TIFF. В проверенных путях приложения вызовов этих операций не найдено. Лимиты импорта документов составляют 8 МиБ, 8 000 пикселей по стороне и 24 мегапикселя. Декодирование идёт внутри службы. Изоляция Office на него не распространяется.
 
 Замечание остаётся открытым. До 1 февраля 2027 года допускается только это конкретное замечание для Pillow 13.0.0 при отсутствии исправления. При изменении обработки изображений оценку нужно повторить. После выхода исправления предусмотрены обновление зависимостей и SBOM, повторный аудит и регрессия. Используйте доверенную сеть и ограничьте доступ к студии.
+
+## Native PDF utilities
+
+Install distribution security updates for qpdf, Poppler and LibreOffice. The Python audit does not cover them. The file transport still processes documents, so use trusted inputs. On Linux, PDF preview requires prlimit and limits each Poppler renderer to 800 MiB of address space, 25 CPU seconds and 80 MiB per output file, with a separate wall timeout. Resource limits do not fix library bugs or guarantee isolation. Review [Debian Poppler notices](https://security-tracker.debian.org/tracker/source-package/poppler) and [Debian qpdf notices](https://security-tracker.debian.org/tracker/source-package/qpdf) for your package versions.
+
+Обновляйте qpdf, Poppler и LibreOffice средствами ОС. Проверка Python их не охватывает. В Linux каждый процесс отрисовки PDF ограничен 800 МиБ адресного пространства, 25 секундами CPU и 80 МиБ на файл. Действует отдельный таймаут. Это ограничивает расход ресурсов, но не исправляет ошибки библиотек. Обрабатывайте документы из доверенных источников.
