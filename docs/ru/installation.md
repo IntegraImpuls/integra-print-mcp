@@ -12,7 +12,13 @@ STUDIO_TRANSPORT=file STUDIO_HOST=127.0.0.1 .venv/bin/python -m studio.web
 
 `GET http://127.0.0.1:8088/health` возвращает `"physical_print": false`.
 
-Создайте `/etc/integra-print/auth.json` по `examples/auth.json.example` и токен скриптом `scripts/make-client.sh`. Права 600. Затем:
+`PRINT_CONSENT_TTL_MINUTES` по умолчанию 20, допустимый диапазон 5–30. `PRINT_EXECUTE_GRACE_MINUTES` по умолчанию 10, допустимый диапазон 1–30. Кладите их в `/etc/integra-print/studio.env`, только если нужен другой срок. Неверное значение возвращается к значению по умолчанию.
+
+[Docker Compose](../docker-compose.md) · [Debian](debian.md)
+
+Выполните из проверенной копии на чистом Debian. Для установки без LibreOffice уберите --with-office. Обе службы используют файловый транспорт и общий каталог /var/lib/integra-print. Перенесите токен в менеджер паролей и удалите начальную копию. Повторный запуск сохраняет auth.json и токен, выставляет root:integra-print 0640. Перед обновлением сохраните данные и конфигурацию. После обновления перезапустите обе службы при пустой очереди.
+
+Ручной запуск с доступным для чтения auth.json
 
 ```sh
 PRINT_MCP_HOST=127.0.0.1 PRINT_MCP_AUTH=/etc/integra-print/auth.json \

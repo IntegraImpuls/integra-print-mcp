@@ -12,6 +12,7 @@ import os
 import secrets
 import sqlite3
 import subprocess
+import tempfile
 import urllib.error
 import urllib.request
 import uuid
@@ -34,6 +35,7 @@ from studio.printflow import (
     physical_enabled,
     printer_status,
     readiness,
+    review_minutes,
     submit_raw,
     transport,
 )
@@ -657,9 +659,35 @@ def create_app(data_dir: Path | None = None) -> Flask:
             return ""
         return hmac.new(secret.encode(), value.encode(), hashlib.sha256).hexdigest()
 
+    def page_language() -> str:
+        from studio.i18n import language
+        return language(request.headers.get("Accept-Language", ""), request.args.get("lang", ""))
+
+    def render_shell(lang: str, group: str, body: str, preview: str, dialog: str):
+        from studio.i18n import client_pack, text
+        shell = (ROOT / "studio" / "confirm_page.html").read_text(encoding="utf-8")
+        payload = json.dumps(client_pack(lang), ensure_ascii=False).replace("<", "\\u003c")
+        page = (
+            shell.replace("@@BODY@@", body)
+            .replace("@@PREVIEW@@", preview)
+            .replace("@@DIALOG@@", dialog)
+            .replace("@@LANG@@", lang)
+            .replace("@@TITLE@@", html.escape(text(lang, group, "document_title")))
+            .replace("@@HEADER@@", html.escape(text(lang, group, "header")))
+            .replace("@@THEME@@", html.escape(text(lang, group, "theme") if group == "confirm" else text(lang, "confirm", "theme")))
+            .replace("@@I18N@@", payload)
+        )
+        return app.response_class(page, mimetype="text/html")
+
     @app.route("/print/confirm/<token>", methods=["GET", "POST"])
     def print_confirm(token):
         require()
+        from studio.i18n import text as ui_text
+        lang = page_language()
+
+        def tr(key: str, **values: object) -> str:
+            return ui_text(lang, "confirm", key, **values)
+
         if not token or len(token) > 80 or any(ch not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" for ch in token):
             abort(404)
         with db() as conn:
@@ -675,12 +703,12 @@ def create_app(data_dir: Path | None = None) -> Flask:
             if source is not None and "confirm_code" in source.keys():
                 current_code = source["confirm_code"] or ""
             if request.headers.get("X-Studio-Mcp"):
-                message = "Заголовок MCP не подтверждает печать."
+                message = tr("err_mcp_header")
             elif current_code:
                 expected = confirm_cookie(token)
                 given = request.cookies.get("integra_confirm", "")
                 if not expected or not given or not hmac.compare_digest(given, expected):
-                    message = "Откройте эту страницу в браузере и введите код с экрана."
+                    message = tr("err_open_browser")
                 else:
                     message = approve_any(data, token, (request.form.get("phrase") or "").strip()) or ""
             else:
@@ -704,94 +732,123 @@ def create_app(data_dir: Path | None = None) -> Flask:
             revision = 0
             digest = doc_row["payload_hash"]
             expires = doc_row["expires_at"]
+        cards = []
+        batch_name = ""
+        batch_total = int(copies)
+        if row:
+            from studio.enhance import confirmation_cards
+            with db() as conn:
+                cards = confirmation_cards(conn, row)
+            if cards:
+                batch_name = cards[0].get("batch_name") or ""
+                batch_total = int(cards[0].get("total") or copies)
+        if not cards:
+            cards = [{"job_id": job_id, "copies": int(copies), "caption": tr("preview_label")}]
         thumb = f"/api/jobs/{job_id}/thumb" if job_id.isalnum() else ""
         code = ""
         if current is not None and "confirm_code" in current.keys():
             code = current["confirm_code"] or ""
         confirmed = done and not message
+        execute_until = ""
+        if current is not None and "execute_until" in current.keys() and current["execute_until"]:
+            execute_until = str(current["execute_until"])
         facts = (
-            f"<p class=\"meta\">Принтер: {html.escape(str(printer_name))}. "
-            f"Экземпляров: {int(copies)}. Версия макета: {int(revision)}.</p>"
+            "<p class=\"meta\">"
+            + html.escape(tr("facts", printer=str(printer_name), copies=int(batch_total), revision=int(revision), expires=str(expires)))
+            + "</p>"
         )
-        parts = ["<h1>Подтверждение одного задания</h1>"]
+        if execute_until:
+            facts += "<p class=\"meta\">" + html.escape(tr("execute_until", until=execute_until)) + "</p>"
+        title = tr("title_batch") if len(cards) > 1 else tr("title_one")
+        if batch_name:
+            title += " — " + batch_name
+        parts = [f"<h1>{html.escape(title)}</h1>"]
+        if len(cards) > 1:
+            parts.append("<ul class=\"meta\">")
+            for card in cards:
+                parts.append(
+                    f"<li>{html.escape(tr('card_copies', caption=str(card['caption']), copies=int(card['copies'])))}</li>"
+                )
+            parts.append(f"</ul><p class=\"meta\">{html.escape(tr('total_copies', copies=int(batch_total)))}</p>")
         if confirmed:
             parts.append(
                 "<div class=\"success-banner\" id=\"success-banner\">"
-                "<p class=\"success-line\">Задание подтверждено.</p>"
-                "<p class=\"success-line\">Вернитесь в чат для отправки на печать.</p>"
+                f"<p class=\"success-line\">{html.escape(tr('confirmed'))}</p>"
+                f"<p class=\"success-line\">{html.escape(tr('return_to_chat'))}</p>"
                 "</div>"
             )
             parts.append(facts)
-            parts.append(
-                "<p class=\"muted\">Страница не отправляет этикетку на принтер. "
-                "После подтверждения печать запускает уже открытый чат.</p>"
-            )
+            parts.append(f"<p class=\"muted\">{html.escape(tr('does_not_print'))}</p>")
         else:
             parts.append(facts)
             if code:
                 parts.append(
                     "<div class=\"code-cluster\">"
-                    "<p class=\"code-caption\" id=\"code-caption\">Код задания</p>"
+                    f"<p class=\"code-caption\" id=\"code-caption\">{html.escape(tr('code_caption'))}</p>"
                     "<div class=\"code-row\">"
                     f"<p id=\"job-code\" class=\"job-code\" tabindex=\"0\" aria-labelledby=\"code-caption\">{html.escape(code)}</p>"
                     "<button type=\"button\" id=\"copy-code\" class=\"primary copy-btn\">"
                     "<svg class=\"copy-icon\" viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" aria-hidden=\"true\" focusable=\"false\">"
                     "<rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"1.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"></rect>"
                     "<path d=\"M6 16H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"></path>"
-                    "</svg>Скопировать код</button></div>"
+                    "</svg>" + html.escape(tr("copy_code")) + "</button></div>"
                     "<p id=\"copy-status\" class=\"copy-status\" role=\"status\" aria-live=\"polite\"></p>"
-                    "<p class=\"hint\">Введите его в поле ниже. Общая фраза это задание не подтверждает.</p>"
+                    f"<p class=\"hint\">{html.escape(tr('hint_code'))}</p>"
                     "</div>"
                 )
-                field_label = "Код этого задания"
+                field_label = tr("field_code")
             else:
-                parts.append(
-                    "<p class=\"hint\">Для старого задания без отдельного кода введите фразу подтверждения. "
-                    "Страница её не подставляет.</p>"
-                )
-                field_label = "Фраза подтверждения"
+                parts.append(f"<p class=\"hint\">{html.escape(tr('hint_legacy'))}</p>")
+                field_label = tr("field_phrase")
             parts.append(
                 "<form method=\"post\" class=\"confirm-form\" id=\"confirm-form\">"
                 f"<label for=\"phrase\">{html.escape(field_label)}"
                 "<input id=\"phrase\" name=\"phrase\" autocomplete=\"off\" autocapitalize=\"off\" "
                 "autocorrect=\"off\" spellcheck=\"false\" enterkeyhint=\"done\"></label>"
-                "<button type=\"submit\" class=\"primary\">Подтвердить это задание</button>"
+                f"<button type=\"submit\" class=\"primary\">{html.escape(tr('submit'))}</button>"
                 "</form>"
             )
             if message:
                 parts.append(f"<p class=\"err\" id=\"confirm-state\">{html.escape(message)}</p>")
             else:
-                parts.append("<p class=\"quiet\" id=\"confirm-state\">Печать ещё не разрешена.</p>")
+                parts.append(f"<p class=\"quiet\" id=\"confirm-state\">{html.escape(tr('not_yet'))}</p>")
+            parts.append(f"<p class=\"muted\">{html.escape(tr('does_not_print'))}</p>")
             parts.append(
-                "<p class=\"muted\">Страница не отправляет этикетку на принтер. "
-                "После подтверждения печать запускает уже открытый чат.</p>"
-            )
-            parts.append(
-                "<details class=\"facts\"><summary>Сведения о задании</summary>"
-                f"<p>Хеш подготовленных данных: {html.escape(str(digest))}</p>"
-                f"<p>Срок: {html.escape(str(expires))}. Повторно это разрешение не сработает. "
-                "Изменение макета его отменяет.</p></details>"
+                "<details class=\"facts\"><summary>" + html.escape(tr("details")) + "</summary>"
+                f"<p>{html.escape(tr('payload_hash', hash=str(digest)))}</p>"
+                f"<p>{html.escape(tr('permission_once', expires=str(expires)))}</p></details>"
             )
         preview = ""
         dialog = ""
-        if thumb:
+        frames = []
+        for card in cards:
+            card_id = str(card.get("job_id") or "")
+            if not card_id.isalnum():
+                continue
+            safe_thumb = html.escape(f"/api/jobs/{card_id}/thumb", quote=True)
+            frames.append(
+                "<aside class=\"preview-card\">"
+                f"<p class=\"code-caption\">{html.escape(tr('preview_caption', caption=str(card.get('caption') or tr('preview_label')), copies=int(card.get('copies') or 1)))}</p>"
+                f"<img class=\"preview-frame\" alt=\"{html.escape(tr('preview_alt'))}\" src=\"{safe_thumb}\"></aside>"
+            )
+        if frames:
+            preview = "".join(frames)
+        elif thumb:
             safe_thumb = html.escape(thumb, quote=True)
             preview = (
                 "<aside class=\"preview-card\">"
-                "<p class=\"code-caption\">Этикетка</p>"
+                f"<p class=\"code-caption\">{html.escape(tr('preview_label'))}</p>"
                 "<button type=\"button\" class=\"preview-open\" id=\"preview-open\" aria-haspopup=\"dialog\">"
-                f"<img class=\"preview-frame\" alt=\"Подготовленная этикетка. Нажмите, чтобы увеличить.\" src=\"{safe_thumb}\">"
-                "<span class=\"preview-hint\">Увеличить</span></button></aside>"
+                f"<img class=\"preview-frame\" alt=\"{html.escape(tr('preview_alt_zoom'))}\" src=\"{safe_thumb}\">"
+                f"<span class=\"preview-hint\">{html.escape(tr('enlarge'))}</span></button></aside>"
             )
             dialog = (
                 "<dialog id=\"label-zoom\" class=\"label-zoom\">"
-                "<div class=\"zoom-bar\"><form method=\"dialog\"><button type=\"submit\" class=\"primary\">Закрыть</button></form></div>"
+                f"<div class=\"zoom-bar\"><form method=\"dialog\"><button type=\"submit\" class=\"primary\">{html.escape(tr('close'))}</button></form></div>"
                 "<div class=\"zoom-scroll\">"
-                f"<img alt=\"Увеличенная этикетка\" src=\"{safe_thumb}\"></div></dialog>"
+                f"<img alt=\"{html.escape(tr('zoomed_alt'))}\" src=\"{safe_thumb}\"></div></dialog>"
             )
-        shell = (ROOT / "studio" / "confirm_page.html").read_text(encoding="utf-8")
-        page = shell.replace("@@BODY@@", "".join(parts)).replace("@@PREVIEW@@", preview).replace("@@DIALOG@@", dialog)
-        response = app.response_class(page, mimetype="text/html")
+        response = render_shell(lang, "confirm", "".join(parts), preview, dialog)
         if code:
             response.set_cookie(
                 "integra_confirm",
@@ -799,8 +856,91 @@ def create_app(data_dir: Path | None = None) -> Flask:
                 httponly=True,
                 samesite="Strict",
                 path="/print/confirm/" + token,
-                max_age=600,
+                max_age=review_minutes() * 60,
             )
+        return response
+
+    @app.route("/print/accept/<token>", methods=["GET", "POST"])
+    def print_accept(token):
+        require()
+        from studio.i18n import text as ui_text
+        lang = page_language()
+
+        def tr(key: str, **values: object) -> str:
+            return ui_text(lang, "status", key, **values)
+
+        if not token or len(token) > 80 or any(ch not in "abcdef0123456789" for ch in token):
+            abort(404)
+        with db() as conn:
+            row = conn.execute("SELECT * FROM physical_accepts WHERE token=?", (token,)).fetchone()
+        if not row:
+            abort(404)
+        message = ""
+        if request.method == "POST":
+            if request.headers.get("X-Studio-Mcp"):
+                message = tr("err_mcp_header")
+            else:
+                expected_cookie = confirm_cookie("accept:" + token)
+                given = request.cookies.get("vps_accept", "")
+                if not expected_cookie or not given or not hmac.compare_digest(given, expected_cookie):
+                    message = tr("err_open_browser")
+                else:
+                    from studio.enhance import apply_physical_accept
+                    message = apply_physical_accept(
+                        data,
+                        token,
+                        (request.form.get("phrase") or "").strip(),
+                        request.form.get("received") or "",
+                        request.form.get("defect") or "",
+                        "lan:" + (request.remote_addr or ""),
+                    ) or ""
+            with db() as conn:
+                row = conn.execute("SELECT * FROM physical_accepts WHERE token=?", (token,)).fetchone()
+        done = bool(row["used_at"])
+        expected = int(row["expected_copies"] or 0)
+        received = row["received"]
+        parts = [f"<h1>{html.escape(tr('title'))}</h1>"]
+        parts.append(f"<p class=\"meta\">{html.escape(tr('expected', expected=expected))}</p>")
+        if done and not message:
+            got = int(received or 0)
+            recorded = tr("recorded", received=got, expected=expected)
+            if got < expected:
+                recorded = recorded + " " + tr("partial")
+            parts.append(
+                "<div class=\"success-banner\" id=\"success-banner\">"
+                f"<p class=\"success-line\">{html.escape(recorded)}</p>"
+                "</div>"
+            )
+            if row["defect"]:
+                parts.append(f"<p class=\"meta\">{html.escape(tr('defect', defect=row['defect']))}</p>")
+            parts.append(f"<p class=\"muted\">{html.escape(tr('no_reprint'))}</p>")
+        else:
+            parts.append(f"<p class=\"hint\">{html.escape(tr('hint'))} «ПРИНЯТО».</p>")
+            parts.append(
+                "<form method=\"post\" class=\"confirm-form\" id=\"accept-form\">"
+                f"<label for=\"phrase\">{html.escape(tr('field_phrase'))}"
+                "<input id=\"phrase\" name=\"phrase\" autocomplete=\"off\" autocapitalize=\"off\" "
+                "autocorrect=\"off\" spellcheck=\"false\" enterkeyhint=\"next\"></label>"
+                f"<label for=\"received\">{html.escape(tr('field_received'))}"
+                "<input id=\"received\" name=\"received\" inputmode=\"numeric\" autocomplete=\"off\"></label>"
+                f"<label for=\"defect\">{html.escape(tr('field_defect'))}"
+                "<input id=\"defect\" name=\"defect\" maxlength=\"180\" autocomplete=\"off\"></label>"
+                f"<button type=\"submit\" class=\"primary\">{html.escape(tr('submit'))}</button>"
+                "</form>"
+            )
+            if message:
+                parts.append(f"<p class=\"err\" id=\"confirm-state\">{html.escape(message)}</p>")
+            else:
+                parts.append(f"<p class=\"quiet\" id=\"confirm-state\">{html.escape(tr('not_recorded'))}</p>")
+        response = render_shell(lang, "status", "".join(parts), "", "")
+        response.set_cookie(
+            "vps_accept",
+            confirm_cookie("accept:" + token),
+            httponly=True,
+            samesite="Strict",
+            path="/print/accept/" + token,
+            max_age=review_minutes() * 60,
+        )
         return response
 
     @app.post("/api/print")
@@ -1167,19 +1307,38 @@ def _svg_safe(text: str) -> bool:
     return not any(token in sample for token in banned)
 
 
+def _raster_accepted_pdf(blob: bytes, page: int) -> Image.Image | None:
+    """Rasterize only the qpdf rewrite. The original bytes never reach pdftoppm."""
+    from studio.qpdfgate import decide
+    decision = decide(blob)
+    if not decision.print_bytes:
+        return None
+    with tempfile.TemporaryDirectory(prefix="pdfpreview-") as raw:
+        root = Path(raw)
+        os.chmod(root, 0o700)
+        source = root / "print.pdf"
+        source.write_bytes(decision.print_bytes)
+        os.chmod(source, 0o600)
+        stem = root / "page"
+        try:
+            from studio.qpdfgate import render_preview
+            render_preview(
+                ["pdftoppm", "-png", "-f", str(page), "-l", str(page), "-r", "144", str(source), str(stem)],
+                timeout=30,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        images = sorted(root.glob("page*.png"))
+        if not images:
+            return None
+        return Image.open(images[0]).convert("RGB")
+
+
 def _pdf_page(source: Path, dest: Path) -> bool:
-    stem = dest.with_suffix("")
-    try:
-        subprocess.run(["pdftoppm", "-png", "-f", "1", "-l", "1", "-r", "144", str(source), str(stem)], check=True, timeout=30, capture_output=True)
-    except (OSError, subprocess.SubprocessError):
+    image = _raster_accepted_pdf(source.read_bytes(), 1)
+    if image is None:
         return False
-    images = list(dest.parent.glob(stem.name + "*.png"))
-    if not images:
-        return False
-    Image.open(images[0]).convert("RGBA").save(dest)
-    for image in images:
-        if image != dest:
-            image.unlink()
+    image.convert("RGBA").save(dest)
     return dest.is_file()
 
 
@@ -1198,16 +1357,7 @@ def _raster_svg(source: Path, dest: Path) -> bool:
 
 def _load_upload(path: Path, page: int) -> Image.Image | None:
     if path.suffix.lower() == ".pdf":
-        stem = path.with_suffix("")
-        tool = "pdftoppm"
-        try:
-            subprocess.run([tool, "-png", "-f", str(page), "-l", str(page), "-r", "144", str(path), str(stem)], check=True, timeout=30, capture_output=True)
-        except (OSError, subprocess.SubprocessError):
-            return None
-        images = list(path.parent.glob(stem.name + "*.png"))
-        if not images:
-            return None
-        return Image.open(images[0]).convert("RGB")
+        return _raster_accepted_pdf(path.read_bytes(), page)
     try:
         return Image.open(path).convert("RGB")
     except OSError:

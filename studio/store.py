@@ -148,6 +148,8 @@ def connect(data: Path) -> sqlite3.Connection:
         ("printer", "ALTER TABLE print_tokens ADD COLUMN printer TEXT NOT NULL DEFAULT 'tsc-te200'"),
         ("confirm_code", "ALTER TABLE print_tokens ADD COLUMN confirm_code TEXT NOT NULL DEFAULT ''"),
         ("client_id", "ALTER TABLE print_tokens ADD COLUMN client_id TEXT NOT NULL DEFAULT ''"),
+        ("execute_until", "ALTER TABLE print_tokens ADD COLUMN execute_until TEXT"),
+        ("batch_id", "ALTER TABLE print_tokens ADD COLUMN batch_id TEXT NOT NULL DEFAULT ''"),
     ):
         if name not in columns:
             conn.execute(ddl)
@@ -155,8 +157,63 @@ def connect(data: Path) -> sqlite3.Connection:
     for name, ddl in (
         ("confirm_code", "ALTER TABLE mcp_docjobs ADD COLUMN confirm_code TEXT NOT NULL DEFAULT ''"),
         ("client_id", "ALTER TABLE mcp_docjobs ADD COLUMN client_id TEXT NOT NULL DEFAULT ''"),
+        ("execute_until", "ALTER TABLE mcp_docjobs ADD COLUMN execute_until TEXT"),
     ):
         if name not in doc_columns:
+            conn.execute(ddl)
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS print_batches (
+            batch_id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            initiator TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            printer TEXT NOT NULL,
+            media_id TEXT NOT NULL,
+            content_hash TEXT NOT NULL,
+            status TEXT NOT NULL,
+            token TEXT NOT NULL DEFAULT '',
+            items_json TEXT NOT NULL,
+            total_copies INTEGER NOT NULL,
+            history_json TEXT NOT NULL,
+            idempotency_key TEXT NOT NULL DEFAULT '',
+            locked_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS imported_docs (
+            id TEXT PRIMARY KEY,
+            sha256 TEXT NOT NULL,
+            title TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            pages INTEGER NOT NULL,
+            client_id TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            status TEXT NOT NULL,
+            width_mm INTEGER NOT NULL DEFAULT 210,
+            height_mm INTEGER NOT NULL DEFAULT 297,
+            print_sha256 TEXT NOT NULL DEFAULT '',
+            normalized INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS physical_accepts (
+            token TEXT PRIMARY KEY,
+            target_kind TEXT NOT NULL,
+            target_id TEXT NOT NULL,
+            job_ids TEXT NOT NULL,
+            expected_copies INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            used_at TEXT,
+            client_id TEXT NOT NULL DEFAULT '',
+            received INTEGER,
+            defect TEXT NOT NULL DEFAULT ''
+        );
+        """
+    )
+    imported = {row[1] for row in conn.execute("PRAGMA table_info(imported_docs)")}
+    for name, ddl in (
+        ("print_sha256", "ALTER TABLE imported_docs ADD COLUMN print_sha256 TEXT NOT NULL DEFAULT ''"),
+        ("normalized", "ALTER TABLE imported_docs ADD COLUMN normalized INTEGER NOT NULL DEFAULT 0"),
+    ):
+        if name not in imported:
             conn.execute(ddl)
     return conn
 

@@ -27,17 +27,9 @@ PRINTER_BIT_WHITE = 1
 
 def _pack_1bit(img) -> bytes:
     """Pack a 1-bit PIL image into TSPL BITMAP bytes, MSB first, row-major."""
-    img = img.convert("1")
-    width, height = img.size
-    pixels = img.load()
-    width_bytes = (width + 7) // 8
-    out = bytearray(width_bytes * height)
-    for y in range(height):
-        for x in range(width):
-            if pixels[x, y] != 0:
-                byte_i = y * width_bytes + (x // 8)
-                out[byte_i] |= 0x80 >> (x % 8)
-    return bytes(out)
+    # Pillow's mode-1 storage uses the TSPL row layout: MSB first, each row
+    # padded to a whole byte. Keep this as the single packing implementation.
+    return img.convert("1").tobytes()
 
 
 def parse_bitmap(job: bytes) -> tuple[int, int, int, int, int, bytes]:
@@ -77,17 +69,13 @@ def bitmap_to_image(job: bytes, width: int, height: int):
         raise ValueError(f"BITMAP mode {mode}, expected OVERWRITE 0")
     if (x, y) != (0, 0):
         raise ValueError(f"BITMAP origin {x},{y}")
-    if packed_h != height or width_bytes * 8 < width:
+    if packed_h != height or width_bytes < (width + 7) // 8:
         raise ValueError(f"BITMAP size {width_bytes * 8}x{packed_h} != {width}x{height}")
-    img = Image.new("1", (width, height), 1)
-    pixels = img.load()
-    for row in range(height):
-        for col in range(width):
-            byte_i = row * width_bytes + (col // 8)
-            bit = (payload[byte_i] >> (7 - (col % 8))) & 1
-            # 0 black, 1 white. Do not flip a second time.
-            pixels[col, row] = 0 if bit == PRINTER_BIT_BLACK else 255
-    return img
+    if width == 0 or height == 0:
+        return Image.new("1", (width, height), 1)
+    # TSPL permits rows wider than the requested raster. Tell Pillow the
+    # declared stride so it skips the extra bytes at each row boundary.
+    return Image.frombytes("1", (width, height), payload, "raw", "1", width_bytes, 1)
 
 
 def bitmap_tspl(img, x: int = 0, y: int = 0) -> bytes:

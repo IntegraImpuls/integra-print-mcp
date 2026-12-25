@@ -1,16 +1,10 @@
-# Debian and Ubuntu
+# Debian
 
-Tested target: Debian 13, or Ubuntu 24.04 with Python 3.12.
+Run from a trusted checkout on a fresh Debian host. Omit --with-office for a smaller installation. Both services use file transport and share /var/lib/integra-print. Move the initial token to your password manager and remove the bootstrap copy. A repeat install preserves auth.json, fixes its mode to root:integra-print 0640 and does not rotate the token. Back up data and configuration before upgrades. Restart both units after updating idle services.
 
 ```sh
-sudo apt-get update
-sudo apt-get install -y python3 python3-venv python3-pip cups
-sudo useradd --system --create-home --home-dir /var/lib/integra-print --shell /usr/sbin/nologin integra-print
-sudo mkdir -p /opt/integra-print /etc/integra-print /var/lib/integra-print
-sudo rsync -a --exclude .venv --exclude var ./ /opt/integra-print/
-sudo python3 -m venv /opt/integra-print/.venv
-sudo /opt/integra-print/.venv/bin/pip install -r /opt/integra-print/requirements.txt
-sudo chown -R integra-print:integra-print /opt/integra-print /var/lib/integra-print /etc/integra-print
+sudo sh scripts/install-debian.sh --with-office
+sudo cat /etc/integra-print/initial-token
+systemctl status integra-print-studio integra-print-mcp
+curl -fsS http://127.0.0.1:8088/health
 ```
-
-Install the units from `packaging/systemd/` only after `auth.json` exists. Leave `STUDIO_TRANSPORT=file` until CUPS is configured. Do not run the service as root.

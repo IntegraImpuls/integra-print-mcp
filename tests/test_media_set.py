@@ -190,7 +190,7 @@ def test_busy_queue_and_unreadable_state_do_not_change_the_roll(tmp: Path):
     assert broken["ok"] is False
     assert json.loads((tmp / "roll.json").read_text())["media_id"] == "THERMO-ECO-75x120"
     assert SCOPES["media_set"] == "labels.prepare"
-    assert len(SCOPES) == 26
+    assert len(SCOPES) == 39
 
 
 if __name__ == "__main__":

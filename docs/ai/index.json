@@ -1,0 +1,2000 @@
+{
+  "server": {
+    "name": "integra-print",
+    "version": "1.5.0"
+  },
+  "tools": [
+    {
+      "name": "printers_list",
+      "description": "List configured printer profiles. A profile does not establish connectivity.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "printer_status",
+      "description": "Read device and queue status. Queue acceptance does not prove paper output.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "printer": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,40}$",
+            "description": "Идентификатор из printers_list. В комплекте есть образцы tsc-te200 и canon-mp495. Другие принтеры задаёт оператор в printers.json."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "printer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "printer_capabilities",
+      "description": "Read media and settings supported by a printer profile.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "printer": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,40}$",
+            "description": "Идентификатор из printers_list. В комплекте есть образцы tsc-te200 и canon-mp495. Другие принтеры задаёт оператор в printers.json."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "printer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "media_status",
+      "description": "Read the recorded roll. This does not measure the installed media.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "media_set",
+      "description": "Record a media change without feeding the printer.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "printer": {
+            "type": "string",
+            "enum": [
+              "tsc-te200"
+            ],
+            "description": "Только TSC TE200."
+          },
+          "media": {
+            "type": "string",
+            "enum": [
+              "100x50",
+              "75x120",
+              "100×50",
+              "75×120"
+            ],
+            "description": "Формат, который владелец назвал установленным."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "printer",
+          "media",
+          "idempotency_key"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "consumables_status",
+      "description": "Read available consumable estimates.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "templates_list",
+      "description": "List label templates.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "shelf": {
+            "type": "string",
+            "enum": [
+              "work",
+              "archive",
+              "all"
+            ]
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "template_get",
+      "description": "Read one template by ID.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "template_preview",
+      "description": "Render a template for review without printing.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "template_create",
+      "description": "Save a new reusable template.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "document": {
+            "type": "object"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Текущая версия черновика. После правки она меняется."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "document"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "template_update",
+      "description": "Modify a saved template.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_id": {
+            "type": "string"
+          },
+          "document": {
+            "type": "object"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Текущая версия черновика. После правки она меняется."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "template_id",
+          "document",
+          "revision"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "label_create",
+      "description": "Create a label draft for review.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "media": {
+            "type": "string",
+            "enum": [
+              "100x50",
+              "75x120",
+              "100×50",
+              "75×120"
+            ],
+            "description": "Размер этикетки в миллиметрах."
+          },
+          "name": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "Текст строки."
+                },
+                "size_pt": {
+                  "type": "number",
+                  "description": "Размер шрифта в пунктах."
+                },
+                "bold": {
+                  "type": "boolean"
+                },
+                "italic": {
+                  "type": "boolean"
+                },
+                "x_mm": {
+                  "type": "number"
+                },
+                "y_mm": {
+                  "type": "number"
+                },
+                "w_mm": {
+                  "type": "number"
+                },
+                "h_mm": {
+                  "type": "number"
+                },
+                "align": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "center",
+                    "right"
+                  ]
+                },
+                "valign": {
+                  "type": "string",
+                  "enum": [
+                    "top",
+                    "middle",
+                    "bottom"
+                  ]
+                },
+                "font": {
+                  "type": "string",
+                  "description": "Имя шрифта сервера, например PT Sans."
+                },
+                "autofit": {
+                  "type": "boolean"
+                },
+                "min_pt": {
+                  "type": "number"
+                },
+                "line_height": {
+                  "type": "number"
+                },
+                "padding_mm": {
+                  "type": "number"
+                },
+                "letter_spacing_mm": {
+                  "type": "number"
+                },
+                "color": {
+                  "type": "string",
+                  "enum": [
+                    "black",
+                    "white"
+                  ]
+                }
+              }
+            },
+            "description": "Строки с координатами. Поле role здесь не используется."
+          },
+          "layout": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "placement=center. Роль каждой строки: primary, secondary или body.",
+            "properties": {
+              "placement": {
+                "type": "string",
+                "enum": [
+                  "center"
+                ]
+              },
+              "margin_mm": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20
+              },
+              "gap_mm": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20
+              },
+              "lines": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "maxLength": 500,
+                      "description": "Текст строки."
+                    },
+                    "size_pt": {
+                      "type": "number",
+                      "description": "Размер шрифта в пунктах."
+                    },
+                    "bold": {
+                      "type": "boolean"
+                    },
+                    "italic": {
+                      "type": "boolean"
+                    },
+                    "x_mm": {
+                      "type": "number"
+                    },
+                    "y_mm": {
+                      "type": "number"
+                    },
+                    "w_mm": {
+                      "type": "number"
+                    },
+                    "h_mm": {
+                      "type": "number"
+                    },
+                    "align": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "center",
+                        "right"
+                      ]
+                    },
+                    "valign": {
+                      "type": "string",
+                      "enum": [
+                        "top",
+                        "middle",
+                        "bottom"
+                      ]
+                    },
+                    "font": {
+                      "type": "string",
+                      "description": "Имя шрифта сервера, например PT Sans."
+                    },
+                    "autofit": {
+                      "type": "boolean"
+                    },
+                    "min_pt": {
+                      "type": "number"
+                    },
+                    "line_height": {
+                      "type": "number"
+                    },
+                    "padding_mm": {
+                      "type": "number"
+                    },
+                    "letter_spacing_mm": {
+                      "type": "number"
+                    },
+                    "color": {
+                      "type": "string",
+                      "enum": [
+                        "black",
+                        "white"
+                      ]
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "primary",
+                        "secondary",
+                        "body"
+                      ],
+                      "description": "Роль строки: primary, secondary или body. Значение title не принимается."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "media"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "label_layout",
+      "description": "Lay out a label using server-side geometry.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "media": {
+            "type": "string",
+            "enum": [
+              "100x50",
+              "75x120",
+              "100×50",
+              "75×120"
+            ],
+            "description": "Размер этикетки в миллиметрах."
+          },
+          "name": {
+            "type": "string"
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "center"
+            ]
+          },
+          "margin_mm": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "gap_mm": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "lines": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "bold": {
+                  "type": "boolean"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "primary",
+                    "secondary",
+                    "body"
+                  ]
+                },
+                "font": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "media",
+          "lines"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "label_update",
+      "description": "Edit a draft at its current revision. Preview again after editing.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "description": "Идентификатор черновика, который вернул label_create."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Текущая версия черновика. После правки она меняется."
+          },
+          "operations": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "Операции add_text, add_qr, add_barcode, add_logo, move, style, center, align, distribute, autofit, resize, duplicate.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "op"
+              ],
+              "properties": {
+                "op": {
+                  "type": "string",
+                  "enum": [
+                    "add_text",
+                    "add_qr",
+                    "add_barcode",
+                    "add_logo",
+                    "move",
+                    "style",
+                    "center",
+                    "align",
+                    "distribute",
+                    "autofit",
+                    "resize",
+                    "duplicate"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "Текст строки."
+                },
+                "size_pt": {
+                  "type": "number",
+                  "description": "Размер шрифта в пунктах."
+                },
+                "bold": {
+                  "type": "boolean"
+                },
+                "italic": {
+                  "type": "boolean"
+                },
+                "x_mm": {
+                  "type": "number"
+                },
+                "y_mm": {
+                  "type": "number"
+                },
+                "w_mm": {
+                  "type": "number"
+                },
+                "h_mm": {
+                  "type": "number"
+                },
+                "align": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "center",
+                    "right"
+                  ]
+                },
+                "valign": {
+                  "type": "string",
+                  "enum": [
+                    "top",
+                    "middle",
+                    "bottom"
+                  ]
+                },
+                "font": {
+                  "type": "string",
+                  "description": "Имя шрифта сервера, например PT Sans."
+                },
+                "autofit": {
+                  "type": "boolean"
+                },
+                "min_pt": {
+                  "type": "number"
+                },
+                "line_height": {
+                  "type": "number"
+                },
+                "padding_mm": {
+                  "type": "number"
+                },
+                "letter_spacing_mm": {
+                  "type": "number"
+                },
+                "color": {
+                  "type": "string",
+                  "enum": [
+                    "black",
+                    "white"
+                  ]
+                },
+                "value": {
+                  "type": "string"
+                },
+                "corner": {
+                  "type": "string"
+                },
+                "ecc": {
+                  "type": "string"
+                },
+                "symbology": {
+                  "type": "string"
+                },
+                "human": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "object_id": {
+                  "type": "string"
+                },
+                "object_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "type": {
+                  "type": "string"
+                },
+                "dx_mm": {
+                  "type": "number"
+                },
+                "dy_mm": {
+                  "type": "number"
+                },
+                "axis": {
+                  "type": "string"
+                },
+                "edge": {
+                  "type": "string"
+                },
+                "gap_mm": {
+                  "type": "number"
+                },
+                "fill": {
+                  "type": "boolean"
+                },
+                "copies": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20
+                }
+              }
+            }
+          },
+          "reject_overlap": {
+            "type": "boolean",
+            "description": "Вернуть ошибку, если после правки блоки пересекаются."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "draft_id",
+          "revision",
+          "operations"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "label_preview",
+      "description": "Render a label draft without sending a job.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "description": "Идентификатор черновика, который вернул label_create."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Текущая версия черновика. После правки она меняется."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "draft_id",
+          "revision"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "label_validate",
+      "description": "Check a label draft against layout constraints.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "description": "Идентификатор черновика, который вернул label_create."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Текущая версия черновика. После правки она меняется."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "draft_id",
+          "revision"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "label_batch_prepare",
+      "description": "Prepare labels for review without sending them.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "description": "Идентификатор черновика, который вернул label_create."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Текущая версия черновика. После правки она меняется."
+          },
+          "rows": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "copies": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                },
+                "data": {
+                  "type": "object",
+                  "description": "Значения полей этого шаблона."
+                }
+              }
+            }
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "draft_id",
+          "rows"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "document_search",
+      "description": "Search the operator-configured document catalog.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Короткий текст на этикетке."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Короткий текст на этикетке."
+          },
+          "number": {
+            "type": "string",
+            "description": "Короткий текст на этикетке."
+          },
+          "date": {
+            "type": "string",
+            "description": "Короткий текст на этикетке."
+          },
+          "counterparty": {
+            "type": "string",
+            "description": "Короткий текст на этикетке."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "document_get_metadata",
+      "description": "Read document metadata and available hashes.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "document_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "document_preview",
+      "description": "Preview a page without submitting it.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "document_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "document_prepare",
+      "description": "Prepare a document page for human approval.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 20
+          },
+          "copies": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "printer": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,40}$",
+            "description": "Идентификатор из printers_list. В комплекте есть образцы tsc-te200 и canon-mp495. Другие принтеры задаёт оператор в printers.json."
+          },
+          "color": {
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "document_id",
+          "pages"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "print_prepare",
+      "description": "Prepare a label for one-time approval. Never infer consent from chat.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "description": "Идентификатор черновика, который вернул label_create."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Текущая версия черновика. После правки она меняется."
+          },
+          "copies": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "printer": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,40}$",
+            "description": "Идентификатор из printers_list. В комплекте есть образцы tsc-te200 и canon-mp495. Другие принтеры задаёт оператор в printers.json."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "draft_id",
+          "revision"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "print_execute",
+      "description": "Execute a prepared job only after human approval. Check status before any retry.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "print_token": {
+            "type": "string"
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "print_status",
+      "description": "Read job status. Only a separate physical confirmation proves receipt.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "job_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "print_cancel",
+      "description": "Cancel a pending job. Sent output cannot be recalled.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "job_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "print_history",
+      "description": "List recent jobs visible to this client.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "document_import",
+      "description": "Import bytes the client already holds. One shot uses pdf_base64 or content_base64. A large file uses chunk_id, chunk_index, chunk_count and chunk_base64, at most 8 parts and 8 MiB. PDF, text, Markdown, HTML, PNG, JPEG, TIFF and office files are accepted. Office files become PDF only through local LibreOffice with macros disabled. The server does not open a URL or sign in to a cloud drive. JavaScript and embedded files in a PDF are rejected. sha256 is the original bytes. print_sha256 is the bytes that would be printed. source is client_bytes.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "pdf_base64": {
+            "type": "string"
+          },
+          "content_base64": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "media_type": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "mime": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "chunk_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "chunk_index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "chunk_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "chunk_base64": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "Короткий текст на этикетке."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "document_create",
+      "description": "Build black-and-white A4 pages from the supplied text, including Cyrillic, headings, paragraphs, a simple table and page numbers. At most 20 pages. Nothing is sent to a printer.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "title": {
+            "type": "string",
+            "description": "Короткий текст на этикетке."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "document_delete",
+      "description": "Delete the caller's temporary import when it has not been handed to a printer.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "document_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "document_import_status",
+      "description": "Status of an import. The operation is synchronous. There is no separate upload queue.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "document_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "print_batch_create",
+      "description": "Assemble one label batch for one printer and one size. Nothing is sent to a printer.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Короткий текст на этикетке."
+          },
+          "printer": {
+            "type": "string",
+            "enum": [
+              "tsc-te200"
+            ]
+          },
+          "media": {
+            "type": "string",
+            "enum": [
+              "100x50",
+              "75x120",
+              "100×50",
+              "75×120"
+            ],
+            "description": "Размер этикетки в миллиметрах."
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "draft_id",
+                "copies"
+              ],
+              "properties": {
+                "draft_id": {
+                  "type": "string",
+                  "description": "Черновик из label_create."
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "copies": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                }
+              }
+            }
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "media",
+          "items"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "print_batch_preview",
+      "description": "Preview each layout in the batch and the total number of copies. This does not print.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "batch_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "print_batch_prepare",
+      "description": "Prepare the whole batch and issue one permission. One human confirmation covers every layout. Repeating the same idempotency key does not create a second batch.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Короткий текст на этикетке."
+          },
+          "printer": {
+            "type": "string",
+            "enum": [
+              "tsc-te200"
+            ]
+          },
+          "media": {
+            "type": "string",
+            "enum": [
+              "100x50",
+              "75x120",
+              "100×50",
+              "75×120"
+            ],
+            "description": "Размер этикетки в миллиметрах."
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "draft_id",
+                "copies"
+              ],
+              "properties": {
+                "draft_id": {
+                  "type": "string",
+                  "description": "Черновик из label_create."
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "copies": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                }
+              }
+            }
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "print_batch_execute",
+      "description": "Execute a batch a person has already confirmed. Copies already handed off are not printed again. Unknown delivery needs an operator decision.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "print_token": {
+            "type": "string"
+          },
+          "batch_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "print_batch_status",
+      "description": "Overall batch status and the status of each job. A queue update does not prove that paper came out.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "batch_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "print_batch_cancel",
+      "description": "Cancel batch jobs that have not been handed off. Copies already sent are not repeated.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": [
+          "batch_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "print_batch_list",
+      "description": "Recent batches for this client, without layout contents.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "print_consent_refresh",
+      "description": "Void an expired permission and issue a new one for the same jobs. The old token stops working. The server does not extend a permission without a new confirmation.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "print_token": {
+            "type": "string"
+          },
+          "batch_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "print_physical_confirm",
+      "description": "Return the URL of a page where a person confirms that paper came out. The person types the acceptance phrase and a copy count on that page. This tool does not set owner_verified, and it does not accept a phrase, a count, or confirmed. Calling it again does not print. A queued or file status is handoff, not acceptance.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "One label or document job. Do not send this together with batch_id."
+          },
+          "batch_id": {
+            "type": "string",
+            "description": "The whole batch. Do not send this together with job_id."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Ключ повтора. Тот же ключ и тот же запрос не создают второе задание."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  ],
+  "authorization_and_effects": [
+    {
+      "name": "printers_list",
+      "scope": "printers.read",
+      "side_effects": "None.",
+      "confirmation_required": false,
+      "idempotent": true
+    },
+    {
+      "name": "printer_status",
+      "scope": "printers.read",
+      "side_effects": "None.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "printer_capabilities",
+      "scope": "printers.read",
+      "side_effects": "None.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "media_status",
+      "scope": "printers.read",
+      "side_effects": "None.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "media_set",
+      "scope": "labels.prepare",
+      "side_effects": "Updates the recorded roll for the example label printer.",
+      "confirmation_required": false,
+      "idempotent": true
+    },
+    {
+      "name": "consumables_status",
+      "scope": "printers.read",
+      "side_effects": "None.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "templates_list",
+      "scope": "templates.read",
+      "side_effects": "None.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "template_get",
+      "scope": "templates.read",
+      "side_effects": "None.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "template_preview",
+      "scope": "templates.read",
+      "side_effects": "None.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "template_create",
+      "scope": "templates.write",
+      "side_effects": "Writes a shared template.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "template_update",
+      "scope": "templates.write",
+      "side_effects": "Writes a shared template.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "label_create",
+      "scope": "labels.prepare",
+      "side_effects": "Creates a draft. Does not print.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "label_layout",
+      "scope": "labels.prepare",
+      "side_effects": "Creates a draft. Does not print.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "label_update",
+      "scope": "labels.prepare",
+      "side_effects": "Edits a draft and voids unused print permissions for it.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "label_preview",
+      "scope": "labels.prepare",
+      "side_effects": "None.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "label_validate",
+      "scope": "labels.prepare",
+      "side_effects": "None.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "label_batch_prepare",
+      "scope": "labels.prepare",
+      "side_effects": "Writes spool files for the rows.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "document_search",
+      "scope": "documents.search",
+      "side_effects": "None, aside from expiry sweep of abandoned jobs.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "document_get_metadata",
+      "scope": "documents.search",
+      "side_effects": "None, aside from expiry sweep.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "document_preview",
+      "scope": "documents.preview",
+      "side_effects": "None, aside from expiry sweep.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "document_prepare",
+      "scope": "print.prepare",
+      "side_effects": "Creates a document job that still needs a person.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "print_prepare",
+      "scope": "print.prepare",
+      "side_effects": "Spools the label and issues one confirmation token. Does not print.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "print_execute",
+      "scope": "print.execute",
+      "side_effects": "Hands the confirmed job to the file backend or the queue. Does not prove paper came out.",
+      "confirmation_required": true,
+      "idempotent": true
+    },
+    {
+      "name": "print_status",
+      "scope": "print.prepare",
+      "side_effects": "None, aside from expiry sweep.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "print_cancel",
+      "scope": "print.cancel",
+      "side_effects": "Cancels an unsent job or marks an already-sent job unknown.",
+      "confirmation_required": false,
+      "idempotent": true
+    },
+    {
+      "name": "print_history",
+      "scope": "printers.read",
+      "side_effects": "None, aside from expiry sweep.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "document_import",
+      "scope": "documents.preview",
+      "side_effects": "Writes the PDF and page previews for this client. Does not print and does not fetch a URL.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "document_create",
+      "scope": "documents.preview",
+      "side_effects": "Writes one generated PDF and its preview.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "document_delete",
+      "scope": "documents.preview",
+      "side_effects": "Removes the import row and its files, and cancels an unsent document job.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "document_import_status",
+      "scope": "documents.search",
+      "side_effects": "None, aside from expiry sweep.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "print_batch_create",
+      "scope": "labels.prepare",
+      "side_effects": "Stores a batch record.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "print_batch_preview",
+      "scope": "labels.prepare",
+      "side_effects": "None, aside from expiry sweep.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "print_batch_prepare",
+      "scope": "print.prepare",
+      "side_effects": "Spools every copy and issues one confirmation token. Does not print.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "print_batch_execute",
+      "scope": "print.execute",
+      "side_effects": "Hands unsent copies to the file backend or the queue.",
+      "confirmation_required": true,
+      "idempotent": true
+    },
+    {
+      "name": "print_batch_status",
+      "scope": "print.prepare",
+      "side_effects": "None, aside from expiry sweep.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "print_batch_cancel",
+      "scope": "print.cancel",
+      "side_effects": "Cancels unsent jobs in the batch and voids an unused token.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "print_batch_list",
+      "scope": "printers.read",
+      "side_effects": "Runs the expiry sweep, which can delete abandoned imports.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "print_consent_refresh",
+      "scope": "print.prepare",
+      "side_effects": "Expires the previous token and issues a replacement.",
+      "confirmation_required": false,
+      "idempotent": false
+    },
+    {
+      "name": "print_physical_confirm",
+      "scope": "print.prepare",
+      "side_effects": "Creates or reuses a page token. Does not print and does not mark paper-out by itself.",
+      "confirmation_required": false,
+      "idempotent": true
+    }
+  ]
+}

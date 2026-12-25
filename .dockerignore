@@ -10,3 +10,7 @@ __pycache__
 *.key
 secrets
 .DS_Store
+._*
+auth.json
+*.env
+initial-token

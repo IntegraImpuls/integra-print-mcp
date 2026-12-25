@@ -91,6 +91,19 @@ SCOPES = {
     "print_status": "print.prepare",
     "print_cancel": "print.cancel",
     "print_history": "printers.read",
+    "document_import": "documents.preview",
+    "document_create": "documents.preview",
+    "document_delete": "documents.preview",
+    "document_import_status": "documents.search",
+    "print_batch_create": "labels.prepare",
+    "print_batch_preview": "labels.prepare",
+    "print_batch_prepare": "print.prepare",
+    "print_batch_execute": "print.execute",
+    "print_batch_status": "print.prepare",
+    "print_batch_cancel": "print.cancel",
+    "print_batch_list": "printers.read",
+    "print_consent_refresh": "print.prepare",
+    "print_physical_confirm": "print.prepare",
 }
 
 
@@ -131,9 +144,10 @@ def _media(value: str) -> str | None:
     return MEDIA.get(str(value or "").strip())
 
 
-def _printer(value: str) -> str:
-    name = str(value or "tsc-te200").strip().lower()
-    return name if name in PRINTERS else ""
+def _printer(value: str, data: Path | None = None) -> str:
+    from studio.devices import find
+    row = find(data, value or "")
+    return row["id"] if row else ""
 
 
 def _roll(data: Path) -> str:
@@ -492,17 +506,26 @@ def _spool(data: Path, img: Image.Image, doc: dict, copies: int, template_id: st
     return {"ok": True, "jobs": jobs, "raster_hash": digest, "copies": count}
 
 
-def printers_list() -> dict:
-    return _ok(printers=[
-        {"id": "tsc-te200", "name": "TSC TE200", "kind": "label", "queue": "TSC-TE200-RAW"},
-        {"id": "canon-mp495", "name": "Canon PIXMA MP495", "kind": "document", "queue": "Canon-MP495", "color": "DEGRADED"},
-    ])
+def printers_list(data: Path | None = None) -> dict:
+    from studio.devices import catalog
+    return _ok(printers=catalog(data))
 
 
 def printer_status_tool(data: Path, printer: str) -> dict:
-    device = _printer(printer or "tsc-te200")
-    if not device:
-        return _fail("Неизвестный принтер. Доступны tsc-te200 и canon-mp495.")
+    from studio.devices import find
+    row = find(data, printer or "tsc-te200")
+    if not row:
+        return _fail("Неизвестный принтер. Добавьте его в printers.json или выберите принтер из списка.")
+    device = row["id"]
+    if row["compatibility"] != "sample":
+        return _ok(
+            printer=device,
+            device_status="UNKNOWN",
+            compatibility="operator-configured",
+            queue=row["queue"],
+            paper_out_confirmed=False,
+            message="Профиль задан оператором. Готовность устройства и выход бумаги этим ответом не подтверждаются.",
+        )
     live = printer_status(_roll(data))
     if device == "canon-mp495":
         canon = live.get("canon") or {"color": "DEGRADED", "message": "Canon MP495: цветная печать неисправна."}
@@ -518,8 +541,20 @@ def printer_status_tool(data: Path, printer: str) -> dict:
     return _ok(printer=device, device_status=state, label=label, message=live.get("message"), connected=bool(live.get("connected")), paper_out_confirmed=False)
 
 
-def capabilities(printer: str) -> dict:
-    device = _printer(printer or "tsc-te200")
+def capabilities(printer: str, data: Path | None = None) -> dict:
+    from studio.devices import find
+    row = find(data, printer or "tsc-te200")
+    if not row:
+        return _fail("Неизвестный принтер.")
+    device = row["id"]
+    if row["compatibility"] != "sample":
+        return _ok(
+            printer=device,
+            kind=row["kind"],
+            queue=row["queue"],
+            compatibility="operator-configured",
+            note="Профиль не подтверждён на этом стенде. Предпросмотр возможен. Калибровка образца на него не копируется, и файл для устройства не создаётся.",
+        )
     if device == "canon-mp495":
         return _ok(printer=device, pages=["A4"], color="DEGRADED", duplex=False, note="Настройки очереди не меняются. Цветная печать неисправна.")
     if device != "tsc-te200":
@@ -786,10 +821,15 @@ def label_batch(data: Path, args: dict) -> dict:
     return _ok(jobs=made, count=len(made), status="PREPARED" if physical_enabled() else "accepted_file", physical=False, note="Партия записана. На принтер ничего не ушло.")
 
 
+def _catalog_hit(item: dict) -> dict:
+    hit = {key: item.get(key) for key in ("id", "title", "kind", "number", "date", "counterparty", "pages", "synthetic")}
+    if item.get("source"):
+        hit["source"] = item.get("source")
+    return hit
+
+
 def document_search(args: dict) -> dict:
     items = _catalog()
-    if not items:
-        return _ok(documents=[], count=0, note="Каталог разрешённых документов пуст. Весь архив к модели не подключён.")
     query = str(args.get("query") or "").casefold()
     kind = str(args.get("kind") or "").casefold()
     number = str(args.get("number") or "").casefold()
@@ -808,7 +848,19 @@ def document_search(args: dict) -> dict:
             continue
         if party and party not in str(item.get("counterparty") or "").casefold():
             continue
-        hits.append({key: item.get(key) for key in ("id", "title", "kind", "number", "date", "counterparty", "pages", "synthetic")})
+        hits.append(_catalog_hit(item))
+    from studio.enhance import list_imports
+    for item in list_imports(data_dir(), ACTOR.get()):
+        blob = " ".join(str(item.get(key) or "") for key in ("title", "kind", "date")).casefold()
+        if query and query not in blob:
+            continue
+        if kind and kind not in str(item.get("kind") or "").casefold():
+            continue
+        if date and date not in str(item.get("date") or ""):
+            continue
+        hits.append(_catalog_hit(item))
+    if not items and not hits:
+        return _ok(documents=[], count=0, note="Каталог разрешённых документов пуст. Весь архив к модели не подключён.")
     choose = len(hits) > 1
     return _ok(documents=hits[:20], count=len(hits), choose=choose, note="Найдено несколько документов. Выберите id." if choose else "")
 
@@ -817,14 +869,20 @@ def _doc(document_id: str) -> dict | None:
     for item in _catalog():
         if item.get("id") == document_id:
             return item
-    return None
+    from studio.enhance import import_record
+    return import_record(data_dir(), document_id)
 
 
 def document_get(document_id: str) -> dict:
     item = _doc(document_id)
     if not item:
         return _fail("Документ не найден в разрешённом каталоге.")
-    meta = {key: item.get(key) for key in ("id", "title", "kind", "number", "date", "counterparty", "pages", "synthetic")}
+    meta = _catalog_hit(item)
+    if item.get("sha256"):
+        meta["sha256"] = item.get("sha256")
+    if item.get("print_sha256"):
+        meta["print_sha256"] = item.get("print_sha256")
+        meta["normalized"] = bool(item.get("normalized"))
     return _ok(document=meta)
 
 
@@ -842,17 +900,31 @@ def document_preview(document_id: str, page: int) -> dict:
     pages = int(item.get("pages") or 1)
     if page < 1 or page > pages:
         return _fail("Такой страницы нет.", pages=pages)
-    preview = _page_name(item, page)
-    if not preview:
-        return _fail("Для этого документа сервер не хранит изображение страницы.")
-    path = Path(os.environ["PRINT_MCP_CATALOG"]).parent / str(preview)
-    catalog_root = Path(os.environ["PRINT_MCP_CATALOG"]).parent.resolve()
-    try:
-        resolved = path.resolve()
-    except OSError:
-        return _fail("Изображение страницы не открылось.")
-    if catalog_root not in resolved.parents and resolved != catalog_root:
-        return _fail("Изображение вне каталога запрещено.")
+    if item.get("import_root"):
+        root = Path(str(item["import_root"])).resolve()
+        name = f"{item['id']}-p{int(page)}.png"
+        path = root / name
+        try:
+            resolved = path.resolve()
+        except OSError:
+            return _fail("Изображение страницы не открылось.")
+        if resolved.parent != root:
+            return _fail("Изображение вне каталога запрещено.")
+    else:
+        preview = _page_name(item, page)
+        if not preview:
+            return _fail("Для этого документа сервер не хранит изображение страницы.")
+        catalog = os.environ.get("PRINT_MCP_CATALOG", "").strip()
+        if not catalog:
+            return _fail("Каталог документов не настроен.")
+        path = Path(catalog).parent / str(preview)
+        catalog_root = Path(catalog).parent.resolve()
+        try:
+            resolved = path.resolve()
+        except OSError:
+            return _fail("Изображение страницы не открылось.")
+        if catalog_root not in resolved.parents and resolved != catalog_root:
+            return _fail("Изображение вне каталога запрещено.")
     if not resolved.is_file():
         return _fail("Изображение страницы не найдено.")
     raw = resolved.read_bytes()
@@ -868,20 +940,24 @@ def document_preview(document_id: str, page: int) -> dict:
         pdf_stored=bool(item.get("pdf")),
         png_base64=base64.b64encode(raw).decode(),
         synthetic=bool(item.get("synthetic")),
+        **({"source": item.get("source")} if item.get("source") else {}),
     )
 
 
 def _expires() -> str:
-    return (datetime.strptime(now(), "%Y-%m-%d %H:%M:%S") + timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S")
+    from studio.printflow import plus_minutes, review_minutes
+    return plus_minutes(now(), review_minutes())
 
 
 def document_prepare(data: Path, args: dict) -> dict:
     item = _doc(str(args.get("document_id") or ""))
     if not item:
         return _fail("Документ не найден в разрешённом каталоге.")
-    printer = _printer(str(args.get("printer") or "canon-mp495"))
-    if printer != "canon-mp495":
-        return _fail("Документы офиса готовятся на canon-mp495.")
+    printer = _printer(str(args.get("printer") or "canon-mp495"), data)
+    from studio.devices import find
+    chosen = find(data, printer)
+    if not chosen or chosen.get("kind") != "document":
+        return _fail("Документ готовится на принтере документов из каталога.")
     pages = args.get("pages") or [1]
     if not isinstance(pages, list) or not pages or any(not isinstance(page, int) for page in pages):
         return _fail("Нужен список номеров страниц.")
@@ -908,14 +984,29 @@ def document_prepare(data: Path, args: dict) -> dict:
     raw_io = io.BytesIO()
     image.save(raw_io, format="PNG")
     raw = raw_io.getvalue()
+    warnings = []
+    if args.get("color"):
+        if printer == "canon-mp495":
+            warnings.append("Цветная печать Canon неисправна. Задание можно подготовить, но цвет на листе не гарантируется.")
+        else:
+            warnings.append("Цвет для этого принтера не подтверждён и не включается.")
+    if chosen.get("compatibility") != "sample":
+        warnings.append("Профиль задан оператором. Физическая передача в его очередь не подтверждена.")
+        return _ok(
+            status="PREVIEW_ONLY",
+            printer=printer,
+            compatibility="operator-configured",
+            sent=False,
+            paper_out_confirmed=False,
+            png_base64=__import__("base64").b64encode(raw).decode(),
+            warnings=warnings,
+            note="Профиль не копирует образец. Разрешение на печать не создаётся, пока транспорт этого устройства не проверен отдельно.",
+        )
     digest = hashlib.sha256(raw).hexdigest()
     job_id = uuid.uuid4().hex
     spool = data / "spool"
     spool.mkdir(parents=True, exist_ok=True)
     (spool / f"{job_id}.png").write_bytes(raw)
-    warnings = []
-    if args.get("color"):
-        warnings.append("Цветная печать Canon неисправна. Задание можно подготовить, но цвет на листе не гарантируется.")
     code = secrets.token_hex(4)
     with connect(data) as conn:
         conn.execute(
@@ -935,8 +1026,8 @@ def document_prepare(data: Path, args: dict) -> dict:
         payload_hash=digest,
         mime="image/png",
         png_base64=__import__("base64").b64encode(raw).decode(),
-        width_mm=210,
-        height_mm=297,
+        width_mm=int(item.get("width_mm") or 210),
+        height_mm=int(item.get("height_mm") or 297),
         warnings=warnings,
         confirm_url=f"{_public_base()}/print/confirm/{job_id}",
         note="Это изображение подготовленной страницы. Аргумент инструмента печать не начинает.",
@@ -947,9 +1038,26 @@ def print_prepare(data: Path, args: dict) -> dict:
     doc, error = _document_from_args(data, args)
     if error:
         return error
-    printer = _printer(str(args.get("printer") or "tsc-te200"))
+    printer = _printer(str(args.get("printer") or "tsc-te200"), data)
+    from studio.devices import find
+    chosen = find(data, printer)
+    if not chosen or chosen.get("kind") != "label":
+        return _fail("Этикетка готовится на принтере этикеток из каталога.")
+    if chosen.get("compatibility") != "sample":
+        img, report = _render(data, doc, args.get("data") if isinstance(args.get("data"), dict) else {})
+        if report.get("errors"):
+            return _fail("Макет не готов.", errors=report.get("errors"), status="DRAFT")
+        return _ok(
+            status="PREVIEW_ONLY",
+            printer=printer,
+            compatibility="operator-configured",
+            sent=False,
+            paper_out_confirmed=False,
+            png_base64=_png(img),
+            note="Профиль не копирует калибровку образца. Файл для принтера не создаётся, пока транспорт этого устройства не проверен отдельно.",
+        )
     if printer != "tsc-te200":
-        return _fail("Этикетка готовится только на tsc-te200.")
+        return _fail("Этикетка образца готовится только на tsc-te200.")
     copies = max(1, min(50, int(args.get("copies") or 1)))
     img, report = _render(data, doc, args.get("data") if isinstance(args.get("data"), dict) else {})
     if report.get("errors"):
@@ -1028,10 +1136,12 @@ def _execute_label(data: Path, token: str) -> dict:
     foreign = _client_owns(row)
     if foreign:
         return _fail(foreign, status="AWAITING_CONFIRMATION", sent=False)
-    if row["used_at"]:
+    from studio.printflow import consent_block
+    block = consent_block(row)
+    if block == "used":
         return _fail("Это разрешение уже использовано. Повторная отправка заблокирована.", status="FAILED", sent=False)
-    if row["expires_at"] < now():
-        return _fail("Срок разрешения истёк. Подготовьте задание ещё раз.", status="FAILED", sent=False)
+    if block in {"review_expired", "execute_expired"}:
+        return _fail("Срок разрешения истёк. Подготовьте задание ещё раз.", status="EXPIRED", sent=False)
     if not row["approved_at"]:
         return _fail(
             "Печать не подтверждена человеком. Карточка клиента или резервная страница должны записать согласие. Текст модели и флаг confirmed печать не разрешают.",
@@ -1044,8 +1154,8 @@ def _execute_label(data: Path, token: str) -> dict:
     if not physical_enabled():
         job_ids = [item for item in str(row["job_ids"] or "").split(",") if item]
         with connect(data) as conn:
-            current = conn.execute("SELECT used_at, approved_at, expires_at FROM print_tokens WHERE token=?", (token,)).fetchone()
-            if not current or current["used_at"] or not current["approved_at"] or current["expires_at"] < now():
+            current = conn.execute("SELECT used_at, approved_at, expires_at, execute_until FROM print_tokens WHERE token=?", (token,)).fetchone()
+            if not current or consent_block(current) is not None or not current["approved_at"]:
                 return _fail("Разрешение уже недействительно.", status="FAILED", sent=False)
             marked = conn.execute(
                 "UPDATE print_tokens SET used_at=? WHERE token=? AND used_at IS NULL AND approved_at IS NOT NULL",
@@ -1111,10 +1221,12 @@ def _execute_doc(data: Path, job_id: str) -> dict:
     foreign = _client_owns(row)
     if foreign:
         return _fail(foreign, status="AWAITING_CONFIRMATION", sent=False)
-    if row["used_at"]:
+    from studio.printflow import consent_block
+    block = consent_block(row)
+    if block == "used":
         return _fail("Это разрешение уже использовано.", status="FAILED", sent=False)
-    if row["expires_at"] < now():
-        return _fail("Срок разрешения истёк. Подготовьте задание ещё раз.", status="FAILED", sent=False)
+    if block in {"review_expired", "execute_expired"}:
+        return _fail("Срок разрешения истёк. Подготовьте задание ещё раз.", status="EXPIRED", sent=False)
     if not row["approved_at"]:
         return _fail(
             "Печать документа не подтверждена на внутренней странице.",
@@ -1126,30 +1238,53 @@ def _execute_doc(data: Path, job_id: str) -> dict:
     file_hash = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
     if file_hash != row["payload_hash"]:
         return _fail("Страница изменилась после разрешения. Повтор не отправляется.", status="FAILED", sent=False)
-    if not physical_enabled():
-        with connect(data) as conn:
-            conn.execute("UPDATE mcp_docjobs SET used_at=?, status=? WHERE id=? AND used_at IS NULL", (now(), "accepted_file", job_id))
-            conn.commit()
+    if row["printer"] != "canon-mp495":
+        return _fail(
+            "Транспорт этого принтера не подтверждён. На очередь ничего не отправлено.",
+            status="FAILED",
+            sent=False,
+            error_code="TRANSPORT_UNVERIFIED",
+        )
+    # Commit the one-shot claim before transport. A crash leaves delivery
+    # unknown, never a reusable permission. Cancellation competes for this row.
+    physical = physical_enabled()
+    with connect(data) as conn:
+        stamp = now()
+        claim = conn.execute(
+            """UPDATE mcp_docjobs SET used_at=?, status=?
+               WHERE id=? AND used_at IS NULL AND approved_at IS NOT NULL
+               AND status='CONFIRMED' AND COALESCE(execute_until, expires_at)>=?
+               AND payload_hash=? AND client_id=?""",
+            (stamp, "DELIVERY_UNKNOWN" if physical else "accepted_file",
+             job_id, stamp, file_hash, row["client_id"]),
+        )
+        conn.commit()
+        if claim.rowcount != 1:
+            return _fail("Разрешение уже недействительно.", status="FAILED", sent=False)
+    if not physical:
         return _ok(status="accepted_file", sent=False, copies=row["copies"], physical_confirmation=False)
     program = os.environ.get("STUDIO_LP", "/usr/bin/lp")
     import subprocess
-    proc = subprocess.run([program, "-d", "Canon-MP495", "-n", str(row["copies"]), "-t", job_id, str(path)], capture_output=True, text=True, timeout=20, check=False)
-    status = "SENT_TO_PRINTER" if proc.returncode == 0 else "FAILED"
+    try:
+        proc = subprocess.run([program, "-d", "Canon-MP495", "-n", str(row["copies"]), "-t", job_id, str(path)], capture_output=True, timeout=20, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return _fail("Результат доставки неизвестен. Повтор заблокирован.", status="DELIVERY_UNKNOWN")
+    if proc.returncode:
+        return _fail("Очередь не подтвердила приём. Повтор заблокирован.", status="DELIVERY_UNKNOWN")
     with connect(data) as conn:
-        conn.execute(
-            "UPDATE mcp_docjobs SET used_at=?, status=?, error=? WHERE id=? AND used_at IS NULL",
-            (now(), status, "" if proc.returncode == 0 else (proc.stderr or "")[:180], job_id),
-        )
+        conn.execute("UPDATE mcp_docjobs SET status='SENT_TO_PRINTER' WHERE id=? AND status='DELIVERY_UNKNOWN'", (job_id,))
         conn.commit()
-    if proc.returncode != 0:
-        return _fail("Очередь Canon не приняла задание. Автоматического повтора нет.", status="FAILED", sent=False)
-    return _ok(status=status, sent=True, physical_confirmation=False, paper_out_confirmed=False, copies=row["copies"])
+    return _ok(status="SENT_TO_PRINTER", sent=True, physical_confirmation=False, paper_out_confirmed=False, copies=row["copies"])
 
 
 def print_execute(data: Path, args: dict) -> dict:
     if args.get("confirmed") is True or any(key in args for key in ("phrase", "code", "confirm_code")):
         return _fail("Флаг и фраза из аргумента инструмента печать не разрешают.", status="AWAITING_CONFIRMATION", sent=False)
     token = str(args.get("print_token") or args.get("job_id") or "")
+    from studio.enhance import execute_bound_batch
+    bound = execute_bound_batch(data, token) if token else None
+    if bound is not None:
+        return bound
     doc_result = _execute_doc(data, token)
     if doc_result is not None:
         return doc_result
@@ -1158,10 +1293,21 @@ def print_execute(data: Path, args: dict) -> dict:
     return _execute_label(data, token)
 
 
+def _actor_sees(conn, job_id: str) -> bool:
+    """An MCP caller sees only their own job. The local studio process has no actor."""
+    if not (ACTOR.get() or "").strip():
+        return True
+    from studio.enhance import _job_visible
+    return _job_visible(conn, job_id)
+
+
 def print_status(data: Path, job_id: str) -> dict:
     with connect(data) as conn:
         row = conn.execute("SELECT id, status, error, copies, media_id, created_at FROM jobs WHERE id=?", (job_id,)).fetchone()
         doc = None if row else conn.execute("SELECT id, status, error, copies, printer, created_at FROM mcp_docjobs WHERE id=?", (job_id,)).fetchone()
+        if (row or doc) and not _actor_sees(conn, job_id):
+            row = None
+            doc = None
     if not row and not doc:
         return _fail("Задание не найдено.", status="UNKNOWN")
     source = dict(row or doc)
@@ -1176,24 +1322,23 @@ def print_status(data: Path, job_id: str) -> dict:
 
 def print_cancel(data: Path, job_id: str) -> dict:
     with connect(data) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if not _actor_sees(conn, job_id):
+            return _fail("Задание не найдено.", status="UNKNOWN")
         row = conn.execute("SELECT id, status FROM jobs WHERE id=?", (job_id,)).fetchone()
         if row:
-            if str(row["status"]).casefold() in {"sent_to_printer", "physical_confirmation_pending", "owner_verified"}:
-                conn.execute("UPDATE jobs SET status=?, error=? WHERE id=?", ("UNKNOWN", "Часть данных могла уйти на устройство. Повтор не создаётся.", job_id))
-                conn.commit()
-                return _ok(status="UNKNOWN", cancelled=False, note="Уже переданное задание не повторяется и не объявляется отменённым на бумаге.")
+            if str(row["status"]).casefold() not in {"awaiting_confirmation", "confirmed", "queued", "prepared"}:
+                return _ok(status=row["status"], cancelled=False)
             conn.execute("UPDATE jobs SET status=? WHERE id=?", ("CANCELLED", job_id))
-            conn.execute("UPDATE print_tokens SET expires_at=? WHERE instr(job_ids, ?) > 0 AND used_at IS NULL", ("2000-01-01 00:00:00", job_id))
+            conn.execute("UPDATE print_tokens SET approved_at=NULL, execute_until=NULL, expires_at=? WHERE instr(job_ids, ?) > 0 AND used_at IS NULL", ("2000-01-01 00:00:00", job_id))
             conn.commit()
             return _ok(status="CANCELLED", cancelled=True)
         doc = conn.execute("SELECT id, status FROM mcp_docjobs WHERE id=?", (job_id,)).fetchone()
         if not doc:
             return _fail("Задание не найдено.", status="UNKNOWN")
-        if str(doc["status"]).casefold() in {"sent_to_printer", "owner_verified"}:
-            conn.execute("UPDATE mcp_docjobs SET status=?, error=? WHERE id=?", ("UNKNOWN", "Повтор не создаётся.", job_id))
-            conn.commit()
-            return _ok(status="UNKNOWN", cancelled=False)
-        conn.execute("UPDATE mcp_docjobs SET status=?, expires_at=? WHERE id=?", ("CANCELLED", "2000-01-01 00:00:00", job_id))
+        if str(doc["status"]).casefold() not in {"awaiting_confirmation", "confirmed", "queued", "prepared"}:
+            return _ok(status=doc["status"], cancelled=False)
+        conn.execute("UPDATE mcp_docjobs SET status=?, approved_at=NULL, execute_until=NULL, expires_at=? WHERE id=?", ("CANCELLED", "2000-01-01 00:00:00", job_id))
         conn.commit()
     return _ok(status="CANCELLED", cancelled=True)
 
@@ -1241,7 +1386,10 @@ def record_owner_verified(data: Path, job_ids: list[str], quote: str, operation_
 
 def print_history(data: Path) -> dict:
     with connect(data) as conn:
-        rows = [dict(row) for row in conn.execute("SELECT id, created_at, media_id, copies, status, error FROM jobs ORDER BY created_at DESC LIMIT 30")]
+        rows = []
+        for row in conn.execute("SELECT id, created_at, media_id, copies, status, error FROM jobs UNION ALL SELECT id, created_at, printer, copies, status, error FROM mcp_docjobs ORDER BY created_at DESC LIMIT 30"):
+            if _actor_sees(conn, row["id"]):
+                rows.append(dict(row))
     return _ok(jobs=rows, paper_out_confirmed=False)
 
 
@@ -1249,6 +1397,9 @@ def dispatch(client_id: str, tool: str, args: dict) -> dict:
     data = data_dir()
     data.mkdir(parents=True, exist_ok=True)
     ACTOR.set(client_id or "")
+    from studio.enhance import sweep_expired
+    with connect(data) as conn:
+        sweep_expired(conn)
     problem = _banned(args or {})
     if problem:
         result = _fail(problem)
@@ -1256,6 +1407,12 @@ def dispatch(client_id: str, tool: str, args: dict) -> dict:
         result = _fail("Неизвестный инструмент.")
     else:
         key = "".join(ch for ch in str((args or {}).get("idempotency_key") or "") if ch.isalnum() or ch in "-_")[:80]
+        if key:
+            # A legacy cache record has no verifiable owner. Never replay it.
+            with connect(data) as conn:
+                if conn.execute("SELECT 1 FROM mcp_idem WHERE key=?", (key,)).fetchone():
+                    return _fail("Legacy idempotency key. Check history before retrying.")
+            key = "v2:" + hashlib.sha256(json.dumps([client_id, key]).encode()).hexdigest()
         request_hash = _request_hash(tool, {k: v for k, v in (args or {}).items() if k != "idempotency_key"})
         with connect(data) as conn:
             prior = _idem_get(conn, key, tool, request_hash)
@@ -1266,7 +1423,7 @@ def dispatch(client_id: str, tool: str, args: dict) -> dict:
             result["duplicate"] = True
         else:
             result = _run(data, tool, args or {})
-            if key and result.get("status") not in {"AWAITING_CONFIRMATION", "DRAFT"}:
+            if key and result.get("status") not in {"AWAITING_CONFIRMATION", "DRAFT", "PARTIAL"}:
                 with connect(data) as conn:
                     _idem_put(conn, key, tool, request_hash, result)
     _log(data, client_id, tool, bool(result.get("ok")), str(result.get("error") or result.get("status") or "ok"))
@@ -1275,11 +1432,11 @@ def dispatch(client_id: str, tool: str, args: dict) -> dict:
 
 def _run(data: Path, tool: str, args: dict) -> dict:
     if tool == "printers_list":
-        return printers_list()
+        return printers_list(data)
     if tool == "printer_status":
         return printer_status_tool(data, str(args.get("printer") or "tsc-te200"))
     if tool == "printer_capabilities":
-        return capabilities(str(args.get("printer") or "tsc-te200"))
+        return capabilities(str(args.get("printer") or "tsc-te200"), data)
     if tool == "media_status":
         return media_status(data)
     if tool == "media_set":
@@ -1326,6 +1483,33 @@ def _run(data: Path, tool: str, args: dict) -> dict:
         return print_cancel(data, str(args.get("job_id") or ""))
     if tool == "print_history":
         return print_history(data)
+    from studio import enhance
+    if tool == "document_import":
+        return enhance.document_import(data, args)
+    if tool == "document_create":
+        return enhance.document_create(data, args)
+    if tool == "document_delete":
+        return enhance.document_delete(data, args)
+    if tool == "document_import_status":
+        return enhance.document_import_status(data, args)
+    if tool == "print_batch_create":
+        return enhance.print_batch_create(data, args)
+    if tool == "print_batch_preview":
+        return enhance.print_batch_preview(data, args)
+    if tool == "print_batch_prepare":
+        return enhance.print_batch_prepare(data, args)
+    if tool == "print_batch_execute":
+        return enhance.print_batch_execute(data, args)
+    if tool == "print_batch_status":
+        return enhance.print_batch_status(data, args)
+    if tool == "print_batch_cancel":
+        return enhance.print_batch_cancel(data, args)
+    if tool == "print_batch_list":
+        return enhance.print_batch_list(data, args)
+    if tool == "print_consent_refresh":
+        return enhance.print_consent_refresh(data, args)
+    if tool == "print_physical_confirm":
+        return enhance.print_physical_confirm(data, args)
     return _fail("Инструмент не реализован.")
 
 
@@ -1352,7 +1536,12 @@ def approve_any(data: Path, token: str, phrase: str) -> str | None:
             return "Срок разрешения истёк."
         if row["approved_at"]:
             return None
-        conn.execute("UPDATE mcp_docjobs SET approved_at=? WHERE id=? AND approved_at IS NULL AND used_at IS NULL", (now(), token))
+        from studio.printflow import grace_minutes, plus_minutes
+        stamp = now()
+        conn.execute(
+            "UPDATE mcp_docjobs SET approved_at=?, execute_until=?, status='CONFIRMED' WHERE id=? AND approved_at IS NULL AND used_at IS NULL",
+            (stamp, plus_minutes(stamp, grace_minutes()), token),
+        )
         conn.commit()
     return None
 
@@ -1371,24 +1560,22 @@ def approve_by_client(data: Path, token: str, client_id: str) -> str | None:
         if row:
             if (row["client_id"] or "") != actor or (row["channel"] or "") != "mcp":
                 return "Подтверждение не относится к этому клиенту."
-            if row["used_at"] or row["expires_at"] < now():
+            from studio.printflow import consent_block, stamp_approval
+            if consent_block(row) is not None:
                 return "Срок разрешения истёк или оно уже использовано."
-            if not row["approved_at"]:
-                conn.execute(
-                    "UPDATE print_tokens SET approved_at=? WHERE token=? AND approved_at IS NULL AND used_at IS NULL",
-                    (now(), token),
-                )
-                conn.commit()
-            return None
+            problem = stamp_approval(conn, token)
+            return problem
         doc = conn.execute("SELECT * FROM mcp_docjobs WHERE id=?", (token,)).fetchone()
         if not doc or (doc["client_id"] or "") != actor:
             return "Подтверждение не относится к этому клиенту."
-        if doc["used_at"] or doc["expires_at"] < now():
+        from studio.printflow import consent_block, grace_minutes, plus_minutes
+        if consent_block(doc) is not None:
             return "Срок разрешения истёк или оно уже использовано."
         if not doc["approved_at"]:
+            stamp = now()
             conn.execute(
-                "UPDATE mcp_docjobs SET approved_at=? WHERE id=? AND approved_at IS NULL AND used_at IS NULL",
-                (now(), token),
+                "UPDATE mcp_docjobs SET approved_at=?, execute_until=?, status='CONFIRMED' WHERE id=? AND approved_at IS NULL AND used_at IS NULL",
+                (stamp, plus_minutes(stamp, grace_minutes()), token),
             )
             conn.commit()
     return None

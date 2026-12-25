@@ -6,7 +6,7 @@ body:
   - type: textarea
     attributes:
       label: What happened
-      description: Do not include tokens, hostnames from a private network, or customer documents.
+      description: Include the observed result and expected result. Remove tokens, passwords, private network details, customer documents, and confirmation codes.
     validations:
       required: true
   - type: textarea
@@ -17,4 +17,13 @@ body:
   - type: input
     attributes:
       label: Version
-      placeholder: "1.3.0"
+      placeholder: "1.5.0"
+  - type: input
+    attributes:
+      label: Environment
+      description: OS and install method only; do not include private hostnames or addresses.
+      placeholder: "Debian 13, venv"
+  - type: textarea
+    attributes:
+      label: Sanitized logs
+      description: Remove secrets, private addresses, and customer data before posting.

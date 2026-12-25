@@ -123,7 +123,8 @@ def main():
             assert status == 200 and hello["result"]["serverInfo"]["name"] == "integra-print"
         status, tools = post(url, {"jsonrpc": "2.0", "id": 3, "method": "tools/list"}, secret)
         names = {item["name"] for item in tools["result"]["tools"]}
-        assert "label_create" in names and "print_execute" in names and "media_set" in names and len(names) == 26
+        assert "label_create" in names and "print_execute" in names and "media_set" in names and len(names) == 39
+        assert "document_import" in names and "print_physical_confirm" in names
         listed, body = call(url, secret, "printers_list", {})
         assert body["ok"] and {item["id"] for item in body["printers"]} == {"tsc-te200", "canon-mp495"}
         _result, te = call(url, secret, "printer_status", {"printer": "tsc-te200"})

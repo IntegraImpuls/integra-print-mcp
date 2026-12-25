@@ -1,0 +1,9 @@
+name: Printer compatibility
+description: Report a printer compatibility issue
+body:
+  - type: textarea
+    attributes:
+      label: Model, connection, driver, media and observed result
+      description: Exclude credentials, private addresses, personal information, real documents and job identifiers.
+    validations:
+      required: true

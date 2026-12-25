@@ -1,0 +1,275 @@
+{
+  "printers_list": {
+    "output_notes": "Returns the example printer ids. The list is not a certified device inventory and does not mean a device is online.",
+    "side_effects": "None.",
+    "confirmation_required": false,
+    "errors": "Unknown tool, missing scope, or rate limit.",
+    "example": {"arguments": {}}
+  },
+  "printer_status": {
+    "output_notes": "Queue and connectivity fields. paper_out_confirmed is false unless a person later records acceptance.",
+    "side_effects": "None.",
+    "confirmation_required": false,
+    "errors": "Unknown printer id.",
+    "example": {"arguments": {"printer": "tsc-te200"}}
+  },
+  "printer_capabilities": {
+    "output_notes": "Allowed media and the example speed, density and shift for that profile. These numbers are examples, not a factory certificate.",
+    "side_effects": "None.",
+    "confirmation_required": false,
+    "errors": "Unknown printer id.",
+    "example": {"arguments": {"printer": "tsc-te200"}}
+  },
+  "media_status": {
+    "output_notes": "The recorded roll id. This is not a gap-sensor reading.",
+    "side_effects": "None.",
+    "confirmation_required": false,
+    "errors": "Unreadable roll state.",
+    "example": {"arguments": {}}
+  },
+  "media_set": {
+    "output_notes": "Writes the recorded roll. It does not feed paper, calibrate, or print. The same idempotency key does not write twice.",
+    "side_effects": "Updates the recorded roll for the example label printer.",
+    "confirmation_required": false,
+    "errors": "Missing idempotency_key, unsupported media, or a busy queue.",
+    "example": {"arguments": {"printer": "tsc-te200", "media": "100x50", "idempotency_key": "roll-100"}}
+  },
+  "consumables_status": {
+    "output_notes": "Only facts the server actually stores. Cartridge levels are not invented.",
+    "side_effects": "None.",
+    "confirmation_required": false,
+    "errors": "None beyond scope and transport errors.",
+    "example": {"arguments": {}}
+  },
+  "templates_list": {
+    "output_notes": "Shared templates on the requested shelf. Empty demos sit on archive.",
+    "side_effects": "None.",
+    "confirmation_required": false,
+    "errors": "Unknown shelf.",
+    "example": {"arguments": {"shelf": "work"}}
+  },
+  "template_get": {
+    "output_notes": "One shared template document.",
+    "side_effects": "None.",
+    "confirmation_required": false,
+    "errors": "Unknown template_id.",
+    "example": {"arguments": {"template_id": "example-template"}}
+  },
+  "template_preview": {
+    "output_notes": "PNG of the server raster for that template.",
+    "side_effects": "None.",
+    "confirmation_required": false,
+    "errors": "Unknown template_id or a layout the rasterizer rejects.",
+    "example": {"arguments": {"template_id": "example-template"}}
+  },
+  "template_create": {
+    "output_notes": "Stores a new shared template and returns its id and revision.",
+    "side_effects": "Writes a shared template.",
+    "confirmation_required": false,
+    "errors": "Document failed validation.",
+    "example": {"arguments": {"document": {"name": "ALPHA", "media_id": "THERMO-ECO-100x50", "objects": []}}}
+  },
+  "template_update": {
+    "output_notes": "Replaces a shared template when revision matches.",
+    "side_effects": "Writes a shared template.",
+    "confirmation_required": false,
+    "errors": "Revision conflict or unknown template_id.",
+    "example": {"arguments": {"template_id": "example-template", "revision": 1, "document": {"name": "BETA"}}}
+  },
+  "label_create": {
+    "output_notes": "Draft id and revision. lines and layout cannot be sent together. role title is rejected. No silent mapping to primary.",
+    "side_effects": "Creates a draft. Does not print.",
+    "confirmation_required": false,
+    "errors": "Unknown field, bad role, or both lines and layout.",
+    "example": {"arguments": {"media": "100x50", "name": "ALPHA", "layout": {"placement": "center", "lines": [{"text": "ALPHA", "role": "primary"}]}}}
+  },
+  "label_layout": {
+    "output_notes": "Server-computed centered draft. Roles are primary, secondary or body.",
+    "side_effects": "Creates a draft. Does not print.",
+    "confirmation_required": false,
+    "errors": "Missing lines, bad role, or media the server does not know.",
+    "example": {"arguments": {"media": "100x50", "name": "BETA", "lines": [{"text": "BETA", "role": "primary"}, {"text": "GAMMA", "role": "body"}]}}
+  },
+  "label_update": {
+    "output_notes": "New revision. Unknown operation fields are errors. An earlier print permission for the draft is voided.",
+    "side_effects": "Edits a draft and voids unused print permissions for it.",
+    "confirmation_required": false,
+    "errors": "Stale revision, unknown op, or conflicting move axes.",
+    "example": {"arguments": {"draft_id": "draft", "revision": 1, "operations": [{"op": "style", "object_id": "obj", "bold": true}]}}
+  },
+  "label_preview": {
+    "output_notes": "PNG of the draft that print_prepare would use.",
+    "side_effects": "None.",
+    "confirmation_required": false,
+    "errors": "Unknown draft or stale revision.",
+    "example": {"arguments": {"draft_id": "draft", "revision": 1}}
+  },
+  "label_validate": {
+    "output_notes": "Separates layout validity from readiness to print. An empty layout cannot be printed.",
+    "side_effects": "None.",
+    "confirmation_required": false,
+    "errors": "Unknown draft or stale revision.",
+    "example": {"arguments": {"draft_id": "draft", "revision": 1}}
+  },
+  "label_batch_prepare": {
+    "output_notes": "Writes one file-transport job per row. Does not send the batch to a printer by itself.",
+    "side_effects": "Writes spool files for the rows.",
+    "confirmation_required": false,
+    "errors": "Empty rows, more than 50 rows, or a row that fails layout.",
+    "example": {"arguments": {"draft_id": "draft", "revision": 1, "rows": [{"copies": 1, "data": {}}]}}
+  },
+  "document_search": {
+    "output_notes": "Up to 20 catalog hits plus the caller's imports. Imports keep synthetic=true and source=client_bytes. synthetic is a visibility flag, not a claim that the bytes are fake.",
+    "side_effects": "None, aside from expiry sweep of abandoned jobs.",
+    "confirmation_required": false,
+    "errors": "A banned argument such as path or url.",
+    "example": {"arguments": {"query": "Sample"}}
+  },
+  "document_get_metadata": {
+    "output_notes": "Metadata for one catalog row or the caller's import, including sha256 and print_sha256 when the row is an import.",
+    "side_effects": "None, aside from expiry sweep.",
+    "confirmation_required": false,
+    "errors": "Unknown id, or an import that belongs to another client.",
+    "example": {"arguments": {"document_id": "import-id"}}
+  },
+  "document_preview": {
+    "output_notes": "One PNG page. Catalog paths outside the catalog root are rejected. Import previews resolve only inside that import directory.",
+    "side_effects": "None, aside from expiry sweep.",
+    "confirmation_required": false,
+    "errors": "Missing page, page out of range, or a preview that is not a server PNG.",
+    "example": {"arguments": {"document_id": "import-id", "page": 1}}
+  },
+  "document_prepare": {
+    "output_notes": "A job in AWAITING_CONFIRMATION, a PNG, and a confirm URL. Color adds a warning and does not print. Nothing is sent to a printer.",
+    "side_effects": "Creates a document job that still needs a person.",
+    "confirmation_required": false,
+    "errors": "Unknown document, wrong printer, or a page outside the document.",
+    "example": {"arguments": {"document_id": "import-id", "pages": [1], "copies": 1, "printer": "canon-mp495"}}
+  },
+  "print_prepare": {
+    "output_notes": "PNG, payload hash, print token and confirm URL. Status stays AWAITING_CONFIRMATION, which is not cached as a completed idempotent result.",
+    "side_effects": "Spools the label and issues one confirmation token. Does not print.",
+    "confirmation_required": false,
+    "errors": "Roll mismatch, empty layout, or stale revision.",
+    "example": {"arguments": {"draft_id": "draft", "revision": 1, "copies": 1, "printer": "tsc-te200"}}
+  },
+  "print_execute": {
+    "output_notes": "Sends a job a person already confirmed, or records accepted_file on the file backend. A repeat does not print twice. confirmed, a code, or a phrase in the arguments is rejected.",
+    "side_effects": "Hands the confirmed job to the file backend or the queue. Does not prove paper came out.",
+    "confirmation_required": true,
+    "errors": "Missing confirmation, expired token, payload changed, or the same idempotency key used for a different payload.",
+    "example": {"arguments": {"print_token": "token-from-prepare"}}
+  },
+  "print_status": {
+    "output_notes": "Job status. Queue success is not paper-out. paper_out_confirmed is true only for owner_verified.",
+    "side_effects": "None, aside from expiry sweep.",
+    "confirmation_required": false,
+    "errors": "Unknown job_id.",
+    "example": {"arguments": {"job_id": "job"}}
+  },
+  "print_cancel": {
+    "output_notes": "Cancels a job that has not been handed off. A job already sent becomes UNKNOWN and is not repeated.",
+    "side_effects": "Cancels an unsent job or marks an already-sent job unknown.",
+    "confirmation_required": false,
+    "errors": "Unknown job_id.",
+    "example": {"arguments": {"job_id": "job"}}
+  },
+  "print_history": {
+    "output_notes": "Recent jobs without document contents.",
+    "side_effects": "None, aside from expiry sweep.",
+    "confirmation_required": false,
+    "errors": "None beyond scope and storage errors.",
+    "example": {"arguments": {}}
+  },
+  "document_import": {
+    "output_notes": "Stores the caller's PDF after the structural gate. Returns sha256, print_sha256, normalized, synthetic=true and source=client_bytes. A URL is rejected. Active content is rejected. The 8 MiB PDF cap is separate from the 12000000-byte MCP body cap.",
+    "side_effects": "Writes the PDF and page previews for this client. Does not print and does not fetch a URL.",
+    "confirmation_required": false,
+    "errors": "PDF_ACTIVE_CONTENT, PDF_ENCRYPTED, PDF_SIZE_LIMIT, PDF_PAGE_LIMIT, PDF_INVALID, PDF_RENDER_TIMEOUT, or PDF_SANITIZATION_FAILED.",
+    "example": {"arguments": {"pdf_base64": "<base64 of a small PDF>", "mime": "application/pdf", "title": "Sample page"}}
+  },
+  "document_create": {
+    "output_notes": "One black-and-white A4 PDF from the supplied text, including Cyrillic. synthetic=true and source=client_bytes. Not sent to a printer.",
+    "side_effects": "Writes one generated PDF and its preview.",
+    "confirmation_required": false,
+    "errors": "Empty text or text longer than 8000 characters.",
+    "example": {"arguments": {"title": "Sample page", "text": "Sample page\nОбразец"}}
+  },
+  "document_delete": {
+    "output_notes": "Deletes the caller's temporary import when it has not been handed to a printer.",
+    "side_effects": "Removes the import row and its files, and cancels an unsent document job.",
+    "confirmation_required": false,
+    "errors": "Another client's document, or a document already handed off.",
+    "example": {"arguments": {"document_id": "import-id"}}
+  },
+  "document_import_status": {
+    "output_notes": "Synchronous import status. There is no upload queue.",
+    "side_effects": "None, aside from expiry sweep.",
+    "confirmation_required": false,
+    "errors": "Unknown import, including one already deleted or owned by another client.",
+    "example": {"arguments": {"document_id": "import-id"}}
+  },
+  "print_batch_create": {
+    "output_notes": "A validated batch id, layout count and total copies. Nothing is sent to a printer.",
+    "side_effects": "Stores a batch record.",
+    "confirmation_required": false,
+    "errors": "Mixed media, more than 12 layouts, or more than 200 copies.",
+    "example": {"arguments": {"name": "ALPHA BETA GAMMA", "media": "100x50", "printer": "tsc-te200", "items": [{"draft_id": "a", "revision": 1, "copies": 1}]}}
+  },
+  "print_batch_preview": {
+    "output_notes": "PNG previews and the total copies. Does not print.",
+    "side_effects": "None, aside from expiry sweep.",
+    "confirmation_required": false,
+    "errors": "Unknown batch or another client's batch.",
+    "example": {"arguments": {"batch_id": "batch"}}
+  },
+  "print_batch_prepare": {
+    "output_notes": "One print token for the whole batch, previews, and status AWAITING_CONFIRMATION. That status is not cached as a finished idempotent result. The same key with the same items returns the same token.",
+    "side_effects": "Spools every copy and issues one confirmation token. Does not print.",
+    "confirmation_required": false,
+    "errors": "Idempotency conflict, stale revision, or a batch that was already prepared with a different composition.",
+    "example": {"arguments": {"batch_id": "batch", "idempotency_key": "batch-prepare"}}
+  },
+  "print_batch_execute": {
+    "output_notes": "Executes a confirmed batch. Copies already handed off are not sent again. File transport returns ACCEPTED_FILE. Unknown delivery is not retried automatically.",
+    "side_effects": "Hands unsent copies to the file backend or the queue.",
+    "confirmation_required": true,
+    "errors": "confirmed or a phrase in the arguments, an expired token, or a layout that changed after confirmation.",
+    "example": {"arguments": {"print_token": "token-from-prepare"}}
+  },
+  "print_batch_status": {
+    "output_notes": "Batch status, each job, and paper_out_confirmed. Partial acceptance does not count as full confirmation.",
+    "side_effects": "None, aside from expiry sweep.",
+    "confirmation_required": false,
+    "errors": "Unknown batch.",
+    "example": {"arguments": {"batch_id": "batch"}}
+  },
+  "print_batch_cancel": {
+    "output_notes": "Cancels copies that have not been handed off. Sent copies stay sent.",
+    "side_effects": "Cancels unsent jobs in the batch and voids an unused token.",
+    "confirmation_required": false,
+    "errors": "A job whose delivery is unknown.",
+    "example": {"arguments": {"batch_id": "batch"}}
+  },
+  "print_batch_list": {
+    "output_notes": "Recent batches for this client, without layout artwork.",
+    "side_effects": "Runs the expiry sweep, which can delete abandoned imports.",
+    "confirmation_required": false,
+    "errors": "None beyond scope and storage errors.",
+    "example": {"arguments": {}}
+  },
+  "print_consent_refresh": {
+    "output_notes": "Voids the old token and returns a new one for the same job ids. The new token still needs a person. There is no silent extension.",
+    "side_effects": "Expires the previous token and issues a replacement.",
+    "confirmation_required": false,
+    "errors": "A token that was already used.",
+    "example": {"arguments": {"print_token": "expired-token", "idempotency_key": "refresh-1"}}
+  },
+  "print_physical_confirm": {
+    "output_notes": "Returns accept_url and accept_token. It does not set owner_verified and it does not accept a phrase, a count, or confirmed. The human types the acceptance phrase on that page. A later call after acceptance reports owner_verified and does not print.",
+    "side_effects": "Creates or reuses a page token. Does not print and does not mark paper-out by itself.",
+    "confirmation_required": false,
+    "errors": "Both job_id and batch_id, a confirmation argument, or a job that was not handed off.",
+    "example": {"arguments": {"batch_id": "batch"}}
+  }
+}

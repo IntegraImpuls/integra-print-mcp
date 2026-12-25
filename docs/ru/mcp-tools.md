@@ -2,7 +2,9 @@
 
 Собрано из `tool_schema()`, чтобы поля совпадали с сервером.
 
-Количество: 26.
+Количество: 39.
+
+Машиночитаемый список: [docs/mcp-tools.json](../mcp-tools.json). Его собирает `python scripts/build_mcp_catalog.py` из схемы сервера и [docs/mcp-tool-notes.json](../mcp-tool-notes.json).
 
 ## `printers_list`
 

@@ -117,13 +117,15 @@ def main():
             "jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": "2025-06-18", "capabilities": {"elicitation": {}}, "clientInfo": {"name": "filecheck", "version": "0"}},
         }, secret)
-        assert hello["result"]["serverInfo"]["version"] == "1.3.0"
+        assert hello["result"]["serverInfo"]["version"] == "1.5.0"
+        assert "owner_verified" in hello["result"]["instructions"]
+        assert "print_physical_confirm" in hello["result"]["instructions"]
         assert session
         _status, tools = post(port, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, secret)[0], None
         status, _c, _s, tools = post(port, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, secret)
         names = {item["name"] for item in tools["result"]["tools"]}
         assert "label_layout" in names and "print_execute" in names and "media_set" in names
-        assert len(names) == 26
+        assert len(names) == 39
 
         # 1-3. Natural-language layout, real PNG, two centered lines.
         made, label = call(port, secret, "label_layout", {

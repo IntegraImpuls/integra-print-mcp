@@ -1,0 +1,9 @@
+name: Installation problem
+description: Report a installation problem issue
+body:
+  - type: textarea
+    attributes:
+      label: Operating system, installation method, version and sanitized error
+      description: Exclude credentials, private addresses, personal information, real documents and job identifiers.
+    validations:
+      required: true

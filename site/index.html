@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Integra Print MCP — self-hosted print studio</title>
+  <meta name="description" content="A self-hosted print studio and MCP server for preparing labels and documents with human approval before physical jobs.">
+  <link rel="canonical" href="https://integraimpuls.github.io/integra-print-mcp/">
+  <link rel="alternate" hreflang="en" href="https://integraimpuls.github.io/integra-print-mcp/">
+  <link rel="alternate" hreflang="ru" href="https://integraimpuls.github.io/integra-print-mcp/ru/">
+  <link rel="alternate" hreflang="x-default" href="https://integraimpuls.github.io/integra-print-mcp/">
+  <link rel="stylesheet" href="style.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Integra Print MCP">
+  <meta property="og:title" content="Integra Print MCP — self-hosted print studio">
+  <meta property="og:description" content="Prepare labels and documents locally, with a human approval step before physical printing.">
+  <meta property="og:url" content="https://integraimpuls.github.io/integra-print-mcp/">
+  <meta property="og:image" content="https://raw.githubusercontent.com/IntegraImpuls/integra-print-mcp/main/assets/branding/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#162d42">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Integra Print MCP","applicationCategory":"DeveloperApplication","operatingSystem":"Linux","softwareVersion":"1.5.0","downloadUrl":"https://github.com/IntegraImpuls/integra-print-mcp/releases/latest","description":"A self-hosted print studio and MCP server for preparing labels and documents with human approval before physical jobs.","license":"https://www.apache.org/licenses/LICENSE-2.0","url":"https://integraimpuls.github.io/integra-print-mcp/","codeRepository":"https://github.com/IntegraImpuls/integra-print-mcp"}
+  </script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="./">Integra Print MCP</a><nav aria-label="Language"><a href="./" lang="en" aria-current="page">English</a><a href="ru/" lang="ru">Русский</a></nav></header>
+  <main>
+    <p>Version 1.5.0 uses Pillow 13.0.0, which matches a reported advisory. The CI exception is limited to this finding and expires 2027-02-01; see SECURITY.md and the release notes. <a href="https://github.com/advisories/GHSA-rr9w-vmjp-9cg9">CVE-2026-137940</a></p>
+    <section class="hero">
+      <p class="eyebrow">Self-hosted · Open source · Model Context Protocol</p>
+      <h1>Prepare print jobs. Keep approval with a person.</h1>
+      <p class="lead">Integra Print MCP combines a browser label studio and an MCP server for preparing labels and documents. Start in file mode: it writes jobs to disk and never calls a printer.</p>
+      <div class="actions"><a class="button primary" href="https://github.com/IntegraImpuls/integra-print-mcp/releases/latest">Download latest release</a><a class="button" href="https://github.com/IntegraImpuls/integra-print-mcp">View source on GitHub</a></div>
+      <p class="callout"><strong>Physical printing needs a separate operator setup and approval for the exact prepared job.</strong> A chat message or <code>confirmed=true</code> does not authorize printing.</p>
+    </section>
+
+    <p>Free to use, modify, and redistribute under <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache-2.0</a>, subject to the license terms. Third-party components have their own notices.</p>
+
+    <section aria-labelledby="features-title">
+      <h2 id="features-title">What it does</h2>
+      <div class="cards">
+        <article><h3>Design labels</h3><p>Create layouts at 100×50 mm or 75×120 mm, then inspect the server-rendered preview.</p></article>
+        <article><h3>Prepare documents</h3><p>Preview client-provided files. The server does not fetch document URLs.</p></article>
+        <article><h3>Connect an MCP client</h3><p>Use the project’s MCP tools for templates, previews, preparation, and supported workflows.</p></article>
+      </div>
+    </section>
+
+    <section aria-labelledby="start-title">
+      <h2 id="start-title">Try it locally</h2>
+      <p>Python 3.11 or newer. From a repository checkout:</p>
+      <pre><code>python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+STUDIO_TRANSPORT=file STUDIO_HOST=127.0.0.1 \
+  .venv/bin/python -m studio.web</code></pre>
+      <p>Open <code>http://127.0.0.1:8088/</code>. The health endpoint reports <code>physical_print: false</code> in file mode.</p>
+    </section>
+
+    <section aria-labelledby="docs-title">
+      <h2 id="docs-title">Documentation</h2>
+      <ul class="link-list">
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/installation.md">Installation and service setup</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/mcp-clients.md">MCP client setup</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/mcp-tools.md">MCP tools</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/mcp-tools.json">machine-readable catalog</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/confirmation.md">Approval flow</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/physical-acceptance.md">Physical acceptance</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/compatibility.md">Compatibility matrix</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/limitations.md">Limitations</a></li>
+        <li><a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/backup.md">Backup</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/restore.md">Restore</a> · <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/troubleshooting.md">Troubleshooting</a></li>
+      </ul>
+      <p>Read the <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/SECURITY.md">security policy</a> before exposing a service beyond loopback. See the <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/docs/en/release-notes.md">1.5.0 release notes</a>, <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/SBOM.md">SBOM</a>, and <a href="https://github.com/IntegraImpuls/integra-print-mcp/blob/main/THIRD_PARTY_NOTICES.md">third-party notices</a>. Hardware examples are not a certified device list.</p>
+    </section>
+  </main>
+  <footer><span>Developed by Integra Impuls · Apache-2.0</span><nav aria-label="Project links"><a href="https://github.com/IntegraImpuls/integra-print-mcp">Repository</a><a href="https://github.com/IntegraImpuls/integra-print-mcp/issues">Issues</a><a href="llms.txt">llms.txt</a></nav></footer>
+</body>
+</html>
